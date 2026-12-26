@@ -38,21 +38,6 @@ fn write_executable(path: &Path) {
 }
 
 #[test]
-fn antigravity_argv_is_quota_slash_without_model_or_prompt() {
-    let args = wake_argv("antigravity").expect("antigravity spec");
-    assert_eq!(args, vec!["-p", "/quota", "--print-timeout", "1m"]);
-    assert!(!args.iter().any(|arg| arg.contains("model")));
-    assert!(
-        !args
-            .iter()
-            .any(|arg| arg.contains("dangerously-skip-permissions"))
-    );
-    let starter = command_args("antigravity", "agy", "session", "wake").expect("pin");
-    assert_ne!(starter, args);
-    assert!(starter.iter().any(|arg| arg == "--model"));
-}
-
-#[test]
 fn grok_argv_is_exactly_models() {
     let args = wake_argv("grok").expect("grok spec");
     assert_eq!(args, vec!["models"]);
@@ -65,20 +50,6 @@ fn grok_argv_is_exactly_models() {
 #[test]
 fn grok_is_not_a_window_starter_catalog_runner() {
     assert!(!crate::window_starter::CATALOG_RUNNERS.contains(&"grok"));
-}
-
-#[test]
-fn exact_agy_matches_binary_name_only() {
-    assert!(exact_executable_command("/usr/bin/agy -p /quota", "agy"));
-    assert!(exact_executable_command("agy", "agy"));
-    assert!(!exact_executable_command(
-        "/usr/bin/agy-helper --conversation x",
-        "agy"
-    ));
-    assert!(!exact_executable_command(
-        "language_server_linux --app_data_dir antigravity",
-        "agy",
-    ));
 }
 
 #[test]
@@ -96,37 +67,10 @@ fn exact_grok_matches_binary_name_only() {
 }
 
 #[test]
-fn ps_listing_detects_running_agy() {
-    let listing = "  12 /usr/bin/bash\n  44 /usr/bin/agy -p /quota\n";
-    assert!(process_running_in(listing, "agy"));
-    assert!(!process_running_in(
-        "  12 /usr/bin/agy-helper\n  13 /usr/bin/bash\n",
-        "agy",
-    ));
-}
-
-#[test]
 fn ps_listing_detects_running_grok() {
     let listing = "  12 /usr/bin/bash\n  88 /home/user/.grok/bin/grok models\n";
     assert!(process_running_in(listing, "grok"));
     assert!(!process_running_in("  12 /usr/bin/grok-helper\n", "grok"));
-}
-
-#[test]
-fn running_agy_does_not_spawn() {
-    let mut spawned = false;
-    let argv = wake_argv("antigravity").unwrap();
-    let result = run_wake_with(true, Some(PathBuf::from("/usr/bin/agy")), &argv, |_, _| {
-        spawned = true;
-        WakeResult {
-            status: WakeStatus::Spawned,
-            duration_ms: 1,
-            exit_code: Some(0),
-        }
-    });
-    assert!(!spawned);
-    assert_eq!(result.status, WakeStatus::AlreadyRunning);
-    assert_eq!(result.exit_code, None);
 }
 
 #[test]
@@ -159,29 +103,6 @@ fn missing_executable_does_not_spawn() {
     });
     assert!(!spawned);
     assert_eq!(result.status, WakeStatus::Missing);
-}
-
-#[test]
-fn spawn_path_receives_quota_argv() {
-    let mut seen: Option<(String, Vec<String>)> = None;
-    let argv = wake_argv("antigravity").unwrap();
-    let result = run_wake_with(
-        false,
-        Some(PathBuf::from("/usr/bin/agy")),
-        &argv,
-        |path, args| {
-            seen = Some((path.to_string_lossy().into_owned(), args.to_vec()));
-            WakeResult {
-                status: WakeStatus::Spawned,
-                duration_ms: 7,
-                exit_code: Some(0),
-            }
-        },
-    );
-    assert_eq!(result.status, WakeStatus::Spawned);
-    let (path, args) = seen.expect("spawned");
-    assert_eq!(path, "/usr/bin/agy");
-    assert_eq!(args, vec!["-p", "/quota", "--print-timeout", "1m"]);
 }
 
 #[test]
@@ -242,13 +163,7 @@ fn grok_missing_everywhere_is_none() {
 }
 
 #[test]
-fn antigravity_has_no_documented_extra_dirs() {
-    let home = temp_home("agy-extra");
-    assert!(documented_extra_dirs("antigravity", &home).is_empty());
-    let _ = fs::remove_dir_all(&home);
-}
-
-#[test]
 fn unknown_provider_has_no_argv() {
     assert!(wake_argv("claude").is_none());
+    assert!(wake_argv("antigravity").is_none());
 }

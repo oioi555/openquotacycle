@@ -283,42 +283,10 @@ describe("customizeProvider Window Starter", () => {
     expect(onWindowStarterWindow).toHaveBeenCalledWith("antigravity", "session", true);
   });
 
-  it("shows Auto-start agy on Antigravity Customize L2", async () => {
-    const onAntigravityAgyAutoWake = vi.fn();
+  it("hides Auto-start grok on other providers", () => {
     render(CustomizeProviderPage, {
       props: {
-        plugin: starterPlugin({
-          id: "antigravity",
-          name: "Antigravity",
-          antigravityAgyAutoWake: false,
-          windowStarter: {
-            defaultRunner: "agy",
-            allowedRunners: ["agy"],
-            runnerId: "agy",
-            windows: [
-              { id: "session", line: "Session", enabled: false },
-              { id: "claude", line: "Claude", enabled: false },
-            ],
-          },
-        }),
-        onToggleOverviewProgressBar: vi.fn(),
-        onOverviewLineReorder: vi.fn(),
-        onAntigravityAgyAutoWake,
-      },
-    });
-
-    const headings = Array.from(document.querySelectorAll("h3"), (heading) => heading.textContent?.trim());
-    expect(headings).toContain("Credentials");
-    const toggle = screen.getByLabelText("Auto-start agy");
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    (toggle as HTMLInputElement).click();
-    expect(onAntigravityAgyAutoWake).toHaveBeenCalledWith(true);
-  });
-
-  it("hides Auto-start agy on other providers", () => {
-    render(CustomizeProviderPage, {
-      props: {
-        plugin: starterPlugin(),
+        plugin: starterPlugin({ id: "antigravity", name: "Antigravity" }),
         onToggleOverviewProgressBar: vi.fn(),
         onOverviewLineReorder: vi.fn(),
       },
@@ -351,7 +319,6 @@ describe("customizeProvider Window Starter", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     (toggle as HTMLInputElement).click();
     expect(onGrokAutoWake).toHaveBeenCalledWith(true);
-    expect(screen.queryByLabelText("Auto-start agy")).toBeNull();
   });
 
   it("places Window Starter after Always Visible and On Demand", () => {

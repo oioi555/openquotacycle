@@ -66,23 +66,6 @@ describe("pluginViews.settingsPlugins windowStarter", () => {
     expect(go?.windowStarter).toBeUndefined();
   });
 
-  it("passes antigravityAgyAutoWake only for Antigravity", () => {
-    appPluginController.setPluginsMeta([
-      { id: "antigravity", name: "Antigravity", iconUrl: "a.svg", lines: [] },
-      { id: "claude", name: "Claude", iconUrl: "c.svg", lines: [] },
-    ]);
-    appPluginController.setPluginSettings({
-      order: ["antigravity", "claude"],
-      disabled: [],
-      antigravityAgyAutoWake: true,
-    });
-
-    const antigravity = pluginViews.settingsPlugins.find((plugin) => plugin.id === "antigravity");
-    const claude = pluginViews.settingsPlugins.find((plugin) => plugin.id === "claude");
-    expect(antigravity?.antigravityAgyAutoWake).toBe(true);
-    expect(claude?.antigravityAgyAutoWake).toBeUndefined();
-  });
-
   it("passes grokAutoWake only for Grok", () => {
     appPluginController.setPluginsMeta([
       { id: "grok", name: "Grok", iconUrl: "g.svg", lines: [] },

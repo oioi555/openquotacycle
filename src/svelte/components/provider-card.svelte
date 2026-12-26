@@ -26,7 +26,6 @@
     orderLinesByLabels,
     overviewScopeFilter,
   } from "../lib/filter-progress-lines";
-  import { ANTIGRAVITY_START_AGY_NOTICE } from "@/lib/antigravity-wake";
 
   let {
     name,
@@ -45,12 +44,11 @@
     lastManualRefreshAt = null,
     lastUpdatedAt = null,
     onRetry,
-    onStartAgy,
-    showStartAgy = false,
-    startAgyBusy = false,
-    wakeAriaLabel = "Start agy",
-    wakeTooltip = "Start agy to refresh the session",
-    wakeNotice = ANTIGRAVITY_START_AGY_NOTICE,
+    onWake,
+    showWake = false,
+    wakeBusy = false,
+    wakeAriaLabel,
+    wakeTooltip,
     scopeFilter = "all",
     hiddenProgressLabels = [],
     displayMode,
@@ -85,12 +83,11 @@
     lastManualRefreshAt?: number | null;
     lastUpdatedAt?: number | null;
     onRetry?: () => void;
-    onStartAgy?: () => void;
-    showStartAgy?: boolean;
-    startAgyBusy?: boolean;
+    onWake?: () => void;
+    showWake?: boolean;
+    wakeBusy?: boolean;
     wakeAriaLabel?: string;
     wakeTooltip?: string;
-    wakeNotice?: string;
     scopeFilter?: "overview" | "all";
     hiddenProgressLabels?: string[];
     displayMode: DisplayMode;
@@ -270,19 +267,19 @@
   {/each}
 {/snippet}
 
-{#snippet startAgyAction()}
+{#snippet wakeAction()}
   <Tooltip>
     <TooltipTrigger
       type="button"
       class={cn(buttonVariants({ variant: "outline", size: "icon-xs" }), "shrink-0")}
-      disabled={startAgyBusy}
-      aria-busy={startAgyBusy}
+      disabled={wakeBusy}
+      aria-busy={wakeBusy}
       aria-label={wakeAriaLabel}
-      onclick={onStartAgy}
+      onclick={onWake}
     >
       <RefreshCw
         aria-hidden="true"
-        class={cn("h-3 w-3", startAgyBusy && "animate-spin motion-reduce:animate-none")}
+        class={cn("h-3 w-3", wakeBusy && "animate-spin motion-reduce:animate-none")}
       />
     </TooltipTrigger>
     <TooltipContent side="top">{wakeTooltip}</TooltipContent>
@@ -405,13 +402,13 @@
     {#if error}
       <PluginError
         message={error}
-        action={showStartAgy && onStartAgy ? startAgyAction : undefined}
+        action={showWake && onWake ? wakeAction : undefined}
       />
-    {:else if staleError || (showStartAgy && onStartAgy)}
+    {:else if staleError}
       <div class="mb-2">
         <PluginError
-          message={staleError ?? wakeNotice}
-          action={showStartAgy && onStartAgy ? startAgyAction : undefined}
+          message={staleError}
+          action={showWake && onWake ? wakeAction : undefined}
         />
       </div>
     {/if}

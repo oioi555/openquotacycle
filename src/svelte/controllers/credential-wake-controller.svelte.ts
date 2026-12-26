@@ -1,17 +1,12 @@
 import {
-  ANTIGRAVITY_PLUGIN_ID,
-  ANTIGRAVITY_WAKE_COOLDOWN_MS,
-  ANTIGRAVITY_WAKE_STALE_REPROBE_LIMIT,
+  CREDENTIAL_WAKE_COOLDOWN_MS,
+  CREDENTIAL_WAKE_REPROBE_LIMIT,
   credentialWakeProviders,
+  GROK_PLUGIN_ID,
   needsCredentialWake,
   wakeSucceeded,
-  type AntigravityWakeResult,
-} from "@/lib/antigravity-wake";
-import {
-  credentialWakeAvailability,
-  wakeAntigravityAgy,
-  wakeCredential,
-} from "../lib/backend";
+} from "@/lib/credential-wake";
+import { credentialWakeAvailability, wakeCredential } from "../lib/backend";
 import type { PluginState } from "./probe-controller.svelte";
 import { probeController } from "./probe-controller.svelte";
 
@@ -39,19 +34,9 @@ function emptySlot(): Slot {
 
 class CredentialWakeController {
   wakingById = $state<Record<string, boolean>>({});
-  availableById = $state<Record<string, boolean>>({
-    antigravity: false,
-    grok: false,
-  });
+  availableById = $state<Record<string, boolean>>({});
 
-  get waking(): boolean {
-    return this.wakingById[ANTIGRAVITY_PLUGIN_ID] === true;
-  }
-
-  private slots: Record<string, Slot> = {
-    antigravity: emptySlot(),
-    grok: emptySlot(),
-  };
+  private slots: Record<string, Slot> = {};
 
   isWaking(pluginId: string): boolean {
     return this.wakingById[pluginId] === true;
@@ -65,14 +50,8 @@ class CredentialWakeController {
     }
   }
 
-  syncInputs(opts: {
-    autoWake: boolean;
-    agyAvailable: boolean;
-    grokAutoWake?: boolean;
-    grokAvailable?: boolean;
-  }): void {
-    this.syncProvider(ANTIGRAVITY_PLUGIN_ID, opts.autoWake, opts.agyAvailable);
-    this.syncProvider("grok", opts.grokAutoWake === true, opts.grokAvailable === true);
+  syncInputs(opts: { grokAutoWake: boolean; grokAvailable: boolean }): void {
+    this.syncProvider(GROK_PLUGIN_ID, opts.grokAutoWake, opts.grokAvailable);
   }
 
   private syncProvider(pluginId: string, autoWake: boolean, available: boolean): void {
@@ -85,21 +64,18 @@ class CredentialWakeController {
     }
   }
 
-  onProbeResult(state: PluginState | undefined, pluginId?: string): void {
-    const id = pluginId && credentialWakeProviders[pluginId] ? pluginId : ANTIGRAVITY_PLUGIN_ID;
-    if (!pluginId || credentialWakeProviders[pluginId]) {
-      const slot = this.slot(id);
-      if (slot.waitingForProbe && (!pluginId || pluginId === id)) {
-        slot.waitingForProbe = false;
-        this.setWaking(id, false);
-        slot.staleReprobes = needsCredentialWake(id, state) ? slot.staleReprobes + 1 : 0;
-      }
+  onProbeResult(state: PluginState | undefined, pluginId: string): void {
+    if (!credentialWakeProviders[pluginId]) return;
+    const slot = this.slot(pluginId);
+    if (slot.waitingForProbe) {
+      slot.waitingForProbe = false;
+      this.setWaking(pluginId, false);
+      slot.staleReprobes = needsCredentialWake(pluginId, state) ? slot.staleReprobes + 1 : 0;
     }
     this.considerAutoWake(state, pluginId);
   }
 
-  considerAutoWake(state: PluginState | undefined, pluginId?: string): void {
-    const id = pluginId ?? ANTIGRAVITY_PLUGIN_ID;
+  considerAutoWake(state: PluginState | undefined, id: string): void {
     if (!credentialWakeProviders[id]) return;
     const slot = this.slot(id);
     if (!slot.autoWake || !slot.available) return;
@@ -112,7 +88,7 @@ class CredentialWakeController {
       slot.ignoreNextStale = false;
       return;
     }
-    if (slot.staleReprobes >= ANTIGRAVITY_WAKE_STALE_REPROBE_LIMIT) {
+    if (slot.staleReprobes >= CREDENTIAL_WAKE_REPROBE_LIMIT) {
       slot.lastFailedAt = Date.now();
       slot.staleReprobes = 0;
       return;
@@ -120,7 +96,7 @@ class CredentialWakeController {
     void this.wakeAndReprobe(id);
   }
 
-  wakeAndReprobe(pluginId: string = ANTIGRAVITY_PLUGIN_ID): Promise<void> {
+  wakeAndReprobe(pluginId: string): Promise<void> {
     if (!credentialWakeProviders[pluginId]) return Promise.resolve();
     const slot = this.slot(pluginId);
     if (slot.inFlight) return slot.inFlight;
@@ -145,12 +121,7 @@ class CredentialWakeController {
 
   private failedRecently(slot: Slot, now: number): boolean {
     if (slot.lastFailedAt === null) return false;
-    return now - slot.lastFailedAt < ANTIGRAVITY_WAKE_COOLDOWN_MS;
-  }
-
-  private async invokeWake(pluginId: string): Promise<AntigravityWakeResult> {
-    if (pluginId === ANTIGRAVITY_PLUGIN_ID) return wakeAntigravityAgy();
-    return wakeCredential(pluginId);
+    return now - slot.lastFailedAt < CREDENTIAL_WAKE_COOLDOWN_MS;
   }
 
   private async run(pluginId: string): Promise<void> {
@@ -161,7 +132,7 @@ class CredentialWakeController {
 
     this.setWaking(pluginId, true);
     try {
-      const result = await this.invokeWake(pluginId);
+      const result = await wakeCredential(pluginId);
       if (!wakeSucceeded(result.status)) {
         slot.lastFailedAt = Date.now();
         slot.staleReprobes = 0;
@@ -182,11 +153,8 @@ class CredentialWakeController {
 
   resetForTests(): void {
     this.wakingById = {};
-    this.availableById = { antigravity: false, grok: false };
-    this.slots = {
-      antigravity: emptySlot(),
-      grok: emptySlot(),
-    };
+    this.availableById = {};
+    this.slots = {};
   }
 }
 

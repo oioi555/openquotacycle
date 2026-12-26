@@ -3,7 +3,7 @@
 //! Plugins declare whether they participate. The host owns executables and argv.
 //! The WebView sends plugin id, runner id, window line, and prompt — never argv.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -281,18 +281,42 @@ fn run_bounded(program: &str, args: &[String], timeout: Duration, max_bytes: usi
     run_bounded_env(program, args, &[], timeout, max_bytes)
 }
 
+/// Raw result of a bounded run. Output is neither redacted nor truncated.
+pub(crate) struct RawRun {
+    pub exit_code: Option<i32>,
+    pub status: RunStatus,
+    pub duration_ms: u64,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+fn read_in_background<R: std::io::Read + Send + 'static>(
+    pipe: Option<R>,
+) -> Option<std::thread::JoinHandle<Vec<u8>>> {
+    pipe.map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = pipe.read_to_end(&mut bytes);
+            bytes
+        })
+    })
+}
+
 /// Run a command directly (no shell) with a timeout and process-group cleanup.
 /// `envs` are host-controlled additions (e.g. `CLAUDE_CONFIG_DIR` for Claude account instances).
-fn run_bounded_env(
+pub(crate) fn run_raw(
     program: &str,
     args: &[String],
     envs: &[(String, String)],
+    current_dir: Option<&Path>,
     timeout: Duration,
-    max_bytes: usize,
-) -> BoundedRun {
+) -> RawRun {
     let mut command = std::process::Command::new(program);
     command.args(args);
     command.envs(envs.iter().map(|(k, v)| (k, v)));
+    if let Some(dir) = current_dir {
+        command.current_dir(dir);
+    }
     configure_process_group(&mut command);
     command
         .stdin(std::process::Stdio::null())
@@ -300,91 +324,68 @@ fn run_bounded_env(
         .stderr(std::process::Stdio::piped());
 
     let start = Instant::now();
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(_) => {
-            return BoundedRun {
-                exit_code: None,
-                status: RunStatus::Failed,
-                duration_ms: 0,
-                output: String::new(),
-                truncated: false,
-            };
-        }
+    let Ok(mut child) = command.spawn() else {
+        return RawRun {
+            exit_code: None,
+            status: RunStatus::Failed,
+            duration_ms: 0,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        };
     };
+    let stdout = read_in_background(child.stdout.take());
+    let stderr = read_in_background(child.stderr.take());
 
-    let mut stdout_reader = child.stdout.take().map(|mut stdout| {
-        std::thread::spawn(move || {
-            let mut v = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut stdout, &mut v);
-            v
-        })
-    });
-    let mut stderr_reader = child.stderr.take().map(|mut stderr| {
-        std::thread::spawn(move || {
-            let mut v = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut stderr, &mut v);
-            v
-        })
-    });
-
-    let status = loop {
+    let (status, exit_code) = loop {
         match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {
-                if start.elapsed() > timeout {
-                    terminate_process_group(&mut child);
-                    let _ = child.wait();
-                    let _ = stdout_reader.take().and_then(|r| r.join().ok());
-                    let _ = stderr_reader.take().and_then(|r| r.join().ok());
-                    return BoundedRun {
-                        exit_code: None,
-                        status: RunStatus::Timeout,
-                        duration_ms: start.elapsed().as_millis() as u64,
-                        output: "timed out".to_string(),
-                        truncated: false,
-                    };
-                }
-                std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
+            Ok(Some(exit)) if exit.success() => break (RunStatus::Success, exit.code()),
+            Ok(Some(exit)) => break (RunStatus::Failed, exit.code()),
+            Ok(None) if start.elapsed() > timeout => {
+                terminate_process_group(&mut child);
+                let _ = child.wait();
+                break (RunStatus::Timeout, None);
             }
+            Ok(None) => std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS)),
             Err(_) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                let _ = stdout_reader.take().and_then(|r| r.join().ok());
-                let _ = stderr_reader.take().and_then(|r| r.join().ok());
-                return BoundedRun {
-                    exit_code: None,
-                    status: RunStatus::Failed,
-                    duration_ms: start.elapsed().as_millis() as u64,
-                    output: String::new(),
-                    truncated: false,
-                };
+                break (RunStatus::Failed, None);
             }
         }
     };
 
-    let stdout = stdout_reader
-        .take()
-        .and_then(|r| r.join().ok())
-        .unwrap_or_default();
-    let stderr = stderr_reader
-        .take()
-        .and_then(|r| r.join().ok())
-        .unwrap_or_default();
-
-    let mut combined = stdout;
-    combined.extend_from_slice(&stderr);
-    let (output, truncated) = truncate_and_redact(&combined, max_bytes);
-    let run_status = if status.success() {
-        RunStatus::Success
-    } else {
-        RunStatus::Failed
+    let join = |reader: Option<std::thread::JoinHandle<Vec<u8>>>| {
+        reader.and_then(|r| r.join().ok()).unwrap_or_default()
     };
-
-    BoundedRun {
-        exit_code: status.code(),
-        status: run_status,
+    RawRun {
+        exit_code,
+        status,
+        stdout: join(stdout),
+        stderr: join(stderr),
         duration_ms: start.elapsed().as_millis() as u64,
+    }
+}
+
+/// Bounded run whose combined output is redacted and truncated for logs and UI.
+fn run_bounded_env(
+    program: &str,
+    args: &[String],
+    envs: &[(String, String)],
+    timeout: Duration,
+    max_bytes: usize,
+) -> BoundedRun {
+    let run = run_raw(program, args, envs, None, timeout);
+    let (output, truncated) = if run.status == RunStatus::Timeout {
+        ("timed out".to_string(), false)
+    } else {
+        let mut combined = run.stdout;
+        combined.extend_from_slice(&run.stderr);
+        truncate_and_redact(&combined, max_bytes)
+    };
+    BoundedRun {
+        exit_code: run.exit_code,
+        status: run.status,
+        duration_ms: run.duration_ms,
         output,
         truncated,
     }

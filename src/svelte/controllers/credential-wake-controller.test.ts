@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginOutput } from "@/lib/plugin-types";
 import {
-  ANTIGRAVITY_WAKE_COOLDOWN_MS,
+  CREDENTIAL_WAKE_COOLDOWN_MS,
   GROK_PLUGIN_ID,
   GROK_START_NOTICE,
-} from "@/lib/antigravity-wake";
+} from "@/lib/credential-wake";
 import { credentialWakeController } from "./credential-wake-controller.svelte";
 import { probeController } from "./probe-controller.svelte";
 
@@ -18,18 +18,12 @@ const backendMocks = vi.hoisted(() => {
       batchId,
       pluginIds: pluginIds ?? ["grok"],
     })),
-    wakeAntigravityAgy: vi.fn(async () => ({
-      status: "spawned" as const,
-      durationMs: 7,
-      exitCode: 0,
-    })),
     wakeCredential: vi.fn(async () => ({
       status: "spawned" as const,
       durationMs: 7,
       exitCode: 0,
     })),
     credentialWakeAvailability: vi.fn(async () => ({
-      antigravity: false,
       grok: true,
     })),
   };
@@ -89,7 +83,6 @@ describe("grok credential wake controller", () => {
     probeController.dispose();
     probeController.pluginStates = {};
     backendMocks.wakeCredential.mockClear();
-    backendMocks.wakeAntigravityAgy.mockClear();
     backendMocks.startProbeBatch.mockClear();
     backendMocks.wakeCredential.mockResolvedValue({
       status: "spawned",
@@ -106,21 +99,16 @@ describe("grok credential wake controller", () => {
   it("turning auto on while already credential-stale wakes grok without waiting for a probe", async () => {
     probeController.pluginStates = { [GROK_PLUGIN_ID]: grokCredentialError() };
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
     await vi.waitFor(() => {
       expect(backendMocks.wakeCredential).toHaveBeenCalledWith("grok");
     });
-    expect(backendMocks.wakeAntigravityAgy).not.toHaveBeenCalled();
   });
 
   it("auto-wake on credential error re-probes grok only", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
@@ -137,8 +125,6 @@ describe("grok credential wake controller", () => {
 
   it("does not auto-wake grok on network/5xx stale", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
@@ -149,8 +135,6 @@ describe("grok credential wake controller", () => {
 
   it("does not auto-wake grok when auto is off", () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: false,
       grokAvailable: true,
     });
@@ -160,8 +144,6 @@ describe("grok credential wake controller", () => {
 
   it("does not spawn grok when the CLI is missing", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: false,
     });
@@ -179,8 +161,6 @@ describe("grok credential wake controller", () => {
         }),
     );
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: false,
       grokAvailable: true,
     });
@@ -200,8 +180,6 @@ describe("grok credential wake controller", () => {
       exitCode: 1,
     });
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
@@ -211,7 +189,7 @@ describe("grok credential wake controller", () => {
     });
     credentialWakeController.considerAutoWake(grokCredentialError(), GROK_PLUGIN_ID);
     expect(backendMocks.wakeCredential).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(ANTIGRAVITY_WAKE_COOLDOWN_MS);
+    await vi.advanceTimersByTimeAsync(CREDENTIAL_WAKE_COOLDOWN_MS);
     credentialWakeController.considerAutoWake(grokCredentialError(), GROK_PLUGIN_ID);
     await vi.waitFor(() => {
       expect(backendMocks.wakeCredential).toHaveBeenCalledTimes(2);
@@ -220,8 +198,6 @@ describe("grok credential wake controller", () => {
 
   it("cools down after two consecutive grok stale re-probes", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
@@ -243,7 +219,7 @@ describe("grok credential wake controller", () => {
     credentialWakeController.onProbeResult(grokCredentialError(), GROK_PLUGIN_ID);
     credentialWakeController.considerAutoWake(grokCredentialError(), GROK_PLUGIN_ID);
     expect(backendMocks.wakeCredential).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(ANTIGRAVITY_WAKE_COOLDOWN_MS);
+    await vi.advanceTimersByTimeAsync(CREDENTIAL_WAKE_COOLDOWN_MS);
     credentialWakeController.considerAutoWake(grokCredentialError(), GROK_PLUGIN_ID);
     await vi.waitFor(() => {
       expect(backendMocks.wakeCredential).toHaveBeenCalledTimes(3);
@@ -252,8 +228,6 @@ describe("grok credential wake controller", () => {
 
   it("resets grok stale re-probe count when a wake fixes credentials", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: true,
       grokAvailable: true,
     });
@@ -276,8 +250,6 @@ describe("grok credential wake controller", () => {
 
   it("keeps grok waking until the grok re-probe result", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: false,
       grokAvailable: true,
     });
@@ -295,8 +267,6 @@ describe("grok credential wake controller", () => {
 
   it("does not record a Window Starter attempt", async () => {
     credentialWakeController.syncInputs({
-      autoWake: false,
-      agyAvailable: false,
       grokAutoWake: false,
       grokAvailable: true,
     });

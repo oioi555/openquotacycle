@@ -259,6 +259,20 @@ if (ctx.host.fs.exists("~/.myapp/credentials.json")) {
 }
 ```
 
+## CLI usage
+
+```typescript
+host.cli.readUsage(): string
+```
+
+Runs the usage command that the host has fixed for this plugin and returns JSON:
+
+```json
+{ "status": "ok", "stdout": "...", "stderr": "..." }
+```
+
+`status` is `ok`, `failed` (non-zero exit), `timeout`, or `missing` (executable not found). The function takes no arguments, so a plugin cannot choose the program. It throws when the plugin has no usage command. Only `antigravity` has one, defined in `src-tauri/src/cli_usage.rs`. The host never logs the output. Do not show `stderr` to users, because it can contain account details.
+
 ## SQLite
 
 ### Query (Read-Only)

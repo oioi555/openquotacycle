@@ -40,18 +40,12 @@ const backendMocks = vi.hoisted(() => {
       output: "",
       outputTruncated: false,
     })),
-    wakeAntigravityAgy: vi.fn(async () => ({
-      status: "spawned",
-      durationMs: 0,
-      exitCode: 0,
-    })),
     wakeCredential: vi.fn(async () => ({
       status: "spawned",
       durationMs: 0,
       exitCode: 0,
     })),
     credentialWakeAvailability: vi.fn(async () => ({
-      antigravity: false,
       grok: false,
     })),
     getAppVersion: vi.fn(async () => "0.0.2"),

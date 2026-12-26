@@ -90,8 +90,6 @@
 
   $effect(() => {
     credentialWakeController.syncInputs({
-      autoWake: appPluginController.pluginSettings?.antigravityAgyAutoWake === true,
-      agyAvailable: credentialWakeController.availableById.antigravity === true,
       grokAutoWake: appPluginController.pluginSettings?.grokAutoWake === true,
       grokAvailable: credentialWakeController.availableById.grok === true,
     });

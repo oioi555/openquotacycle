@@ -177,7 +177,6 @@ describe("settingsController plugin actions", () => {
       disabled: ["codex"],
       overviewLineOrder: { claude: ["Weekly", "Session"] },
       visibleOverviewProgressLines: { claude: ["Session"] },
-      antigravityAgyAutoWake: true,
       grokAutoWake: true,
     });
 
@@ -186,7 +185,6 @@ describe("settingsController plugin actions", () => {
     expect(appPluginController.pluginSettings?.disabled).toEqual([]);
     expect(appPluginController.pluginSettings?.overviewLineOrder).toBeUndefined();
     expect(appPluginController.pluginSettings?.visibleOverviewProgressLines).toBeUndefined();
-    expect(appPluginController.pluginSettings?.antigravityAgyAutoWake).toBeUndefined();
     expect(appPluginController.pluginSettings?.grokAutoWake).toBeUndefined();
     expect(probeController.pluginStates.codex.loading).toBe(true);
     await vi.waitFor(() => {
@@ -580,14 +578,6 @@ describe("settingsController display and system actions", () => {
 
     expect(appPluginController.pluginSettings?.windowStarterByPlugin).toBeUndefined();
     expect(appPreferencesController.windowStarterEnabled).toBe(true);
-  });
-
-  it("persists Auto-start agy and drops the key when off", () => {
-    seedSettings(["antigravity"], []);
-    settingsController.handleAntigravityAgyAutoWake(true);
-    expect(appPluginController.pluginSettings?.antigravityAgyAutoWake).toBe(true);
-    settingsController.handleAntigravityAgyAutoWake(false);
-    expect(appPluginController.pluginSettings?.antigravityAgyAutoWake).toBeUndefined();
   });
 
   it("persists Auto-start grok and drops the key when off", () => {

@@ -5,7 +5,6 @@ use aes_gcm::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use rquickjs::{Ctx, Exception, Function, Object};
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -600,7 +599,7 @@ pub fn inject_host_api<'js>(
     inject_http(ctx, &host, plugin_id)?;
     inject_keychain(ctx, &host, plugin_id)?;
     inject_sqlite(ctx, &host)?;
-    inject_ls(ctx, &host, plugin_id)?;
+    inject_cli(ctx, &host, plugin_id, &plugin_data_dir)?;
 
     probe_ctx.set("host", host)?;
     globals.set("__openquotacycle_ctx", probe_ctx)?;
@@ -1230,320 +1229,37 @@ struct HttpRespParams {
     body_text: String,
 }
 
-// --- Language Server Discovery ---
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LsDiscoverOpts {
-    process_name: String,
-    markers: Vec<String>,
-    csrf_flag: Option<String>,
-    port_flag: Option<String>,
-    extra_flags: Option<Vec<String>>,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LsDiscoverResult {
-    pid: i32,
-    csrf: String,
-    ports: Vec<i32>,
-    extra: std::collections::HashMap<String, String>,
-    extension_port: Option<i32>,
-}
-
-fn inject_ls<'js>(ctx: &Ctx<'js>, host: &Object<'js>, plugin_id: &str) -> rquickjs::Result<()> {
-    let ls_obj = Object::new(ctx.clone())?;
+/// `host.cli.readUsage()`: the host-pinned usage command for this plugin.
+fn inject_cli<'js>(
+    ctx: &Ctx<'js>,
+    host: &Object<'js>,
+    plugin_id: &str,
+    plugin_data_dir: &Path,
+) -> rquickjs::Result<()> {
+    let cli_obj = Object::new(ctx.clone())?;
     let pid = plugin_id.to_string();
-
-    ls_obj.set(
-        "_discoverRaw",
+    let data_dir = plugin_data_dir.to_path_buf();
+    cli_obj.set(
+        "readUsage",
         Function::new(
             ctx.clone(),
-            move |ctx_inner: Ctx<'_>, opts_json: String| -> rquickjs::Result<String> {
-                let opts: LsDiscoverOpts = serde_json::from_str(&opts_json).map_err(|e| {
-                    Exception::throw_message(&ctx_inner, &format!("invalid discover opts: {}", e))
+            move |ctx_inner: Ctx<'_>| -> rquickjs::Result<String> {
+                let usage = crate::cli_usage::read_usage(&pid, &data_dir).ok_or_else(|| {
+                    Exception::throw_message(&ctx_inner, "no usage command for this plugin")
                 })?;
-
                 log::info!(
-                    "[plugin:{}] LS discover: processName={}, markers={:?}",
+                    "[plugin:{}] cli usage: status={:?}, duration_ms={}",
                     pid,
-                    opts.process_name,
-                    opts.markers
+                    usage.status,
+                    usage.duration_ms
                 );
-
-                let ps_output = match std::process::Command::new("/bin/ps")
-                    .args(["-ax", "-o", "pid=,command="])
-                    .stdin(std::process::Stdio::null())
-                    .output()
-                {
-                    Ok(o) => o,
-                    Err(e) => {
-                        log::warn!("[plugin:{}] ps failed: {}", pid, e);
-                        return Ok("null".to_string());
-                    }
-                };
-
-                if !ps_output.status.success() {
-                    log::warn!("[plugin:{}] ps returned non-zero", pid);
-                    return Ok("null".to_string());
-                }
-
-                let ps_stdout = String::from_utf8_lossy(&ps_output.stdout);
-                let process_name_lower = opts.process_name.to_lowercase();
-                let markers_lower: Vec<String> =
-                    opts.markers.iter().map(|m| m.to_lowercase()).collect();
-
-                // Find the target process. Marker patterns are Codeium-derived.
-                // Matching priority:
-                //   1. Exact --ide_name / --app_data_dir flag value (prevents
-                //      "windsurf" matching "windsurf-next")
-                //   2. Path substring (/<marker>/) as fallback when no flags found
-                let mut found: Option<(i32, String)> = None;
-
-                for line in ps_stdout.lines() {
-                    let trimmed = line.trim();
-                    if trimmed.is_empty() {
-                        continue;
-                    }
-
-                    let mut parts = trimmed.splitn(2, char::is_whitespace);
-                    let pid_str = match parts.next() {
-                        Some(s) => s.trim(),
-                        None => continue,
-                    };
-                    let command = match parts.next() {
-                        Some(s) => s.trim(),
-                        None => continue,
-                    };
-
-                    let command_lower = command.to_lowercase();
-
-                    if !ls_process_matches(&command, &process_name_lower) {
-                        continue;
-                    }
-
-                    let ide_name = ls_extract_flag(command, "--ide_name").map(|v| v.to_lowercase());
-                    let app_data =
-                        ls_extract_flag(command, "--app_data_dir").map(|v| v.to_lowercase());
-
-                    let has_marker =
-                        ls_has_marker(&command_lower, &ide_name, &app_data, &markers_lower);
-                    if !has_marker {
-                        continue;
-                    }
-
-                    if let Ok(p) = pid_str.parse::<i32>() {
-                        found = Some((p, command.to_string()));
-                        break;
-                    }
-                }
-
-                let (process_pid, command) = match found {
-                    Some(pair) => pair,
-                    None => {
-                        log::info!("[plugin:{}] LS process not found", pid);
-                        return Ok("null".to_string());
-                    }
-                };
-
-                // Extract CSRF token
-                let csrf = match ls_extract_csrf(&command, opts.csrf_flag.as_deref()) {
-                    Some(c) => c,
-                    None => {
-                        log::warn!("[plugin:{}] CSRF token not found in process args", pid);
-                        return Ok("null".to_string());
-                    }
-                };
-
-                // Extract extension port (optional)
-                let extension_port = opts.port_flag.as_ref().and_then(|flag| {
-                    ls_extract_flag(&command, flag).and_then(|v| v.parse::<i32>().ok())
-                });
-
-                // Extract extra flags (optional)
-                let mut extra = std::collections::HashMap::new();
-                if let Some(ref flags) = opts.extra_flags {
-                    for flag in flags {
-                        if let Some(val) = ls_extract_flag(&command, flag) {
-                            // Use flag name without leading dashes as key
-                            let key = flag.trim_start_matches('-').to_string();
-                            extra.insert(key, val);
-                        }
-                    }
-                }
-
-                // Find lsof binary
-                let lsof_path = ["/usr/sbin/lsof", "/usr/bin/lsof"]
-                    .iter()
-                    .find(|p| std::path::Path::new(p).exists())
-                    .copied();
-
-                let ports = if let Some(lsof) = lsof_path {
-                    match std::process::Command::new(lsof)
-                        .args([
-                            "-nP",
-                            "-iTCP",
-                            "-sTCP:LISTEN",
-                            "-a",
-                            "-p",
-                            &process_pid.to_string(),
-                        ])
-                        .stdin(std::process::Stdio::null())
-                        .output()
-                    {
-                        Ok(o) if o.status.success() => {
-                            ls_parse_listening_ports(&String::from_utf8_lossy(&o.stdout))
-                        }
-                        Ok(_) => {
-                            log::warn!("[plugin:{}] lsof returned non-zero", pid);
-                            Vec::new()
-                        }
-                        Err(e) => {
-                            log::warn!("[plugin:{}] lsof failed: {}", pid, e);
-                            Vec::new()
-                        }
-                    }
-                } else {
-                    log::warn!("[plugin:{}] lsof not found", pid);
-                    Vec::new()
-                };
-
-                if ports.is_empty() && extension_port.is_none() {
-                    log::warn!(
-                        "[plugin:{}] no listening ports found for pid {}",
-                        pid,
-                        process_pid
-                    );
-                    return Ok("null".to_string());
-                }
-
-                log::info!(
-                    "[plugin:{}] LS found: pid={}, ports={:?}, csrf=[REDACTED]",
-                    pid,
-                    process_pid,
-                    ports
-                );
-
-                let result = LsDiscoverResult {
-                    pid: process_pid,
-                    csrf,
-                    ports,
-                    extra,
-                    extension_port,
-                };
-
-                serde_json::to_string(&result).map_err(|e| {
-                    Exception::throw_message(&ctx_inner, &format!("serialize failed: {}", e))
-                })
+                serde_json::to_string(&usage)
+                    .map_err(|e| Exception::throw_message(&ctx_inner, &e.to_string()))
             },
         )?,
     )?;
-
-    host.set("ls", ls_obj)?;
+    host.set("cli", cli_obj)?;
     Ok(())
-}
-
-pub fn patch_ls_wrapper(ctx: &rquickjs::Ctx<'_>) -> rquickjs::Result<()> {
-    ctx.eval::<(), _>(
-        r#"
-        (function() {
-            var rawFn = __openquotacycle_ctx.host.ls._discoverRaw;
-            __openquotacycle_ctx.host.ls.discover = function(opts) {
-                var optsJson;
-                try { optsJson = JSON.stringify(opts); } catch (e) { return null; }
-                var json = rawFn(optsJson);
-                if (json === "null") return null;
-                return JSON.parse(json);
-            };
-        })();
-        "#
-        .as_bytes(),
-    )
-}
-
-fn ls_process_matches(command: &str, process_name: &str) -> bool {
-    if process_name == "agy" {
-        return command
-            .split_whitespace()
-            .next()
-            .and_then(|executable| Path::new(executable).file_name())
-            .and_then(OsStr::to_str)
-            .is_some_and(|executable| executable.eq_ignore_ascii_case("agy"));
-    }
-
-    command.to_lowercase().contains(process_name)
-}
-
-fn ls_has_marker(
-    command_lower: &str,
-    ide_name: &Option<String>,
-    app_data: &Option<String>,
-    markers_lower: &[String],
-) -> bool {
-    if markers_lower.is_empty() {
-        return true;
-    }
-
-    markers_lower.iter().any(|marker| {
-        // Prefer exact flag match; skip path fallback when a distinguishing
-        // flag exists.
-        if let Some(name) = ide_name {
-            return name == marker;
-        }
-        if let Some(dir) = app_data {
-            return dir == marker;
-        }
-        // Fallback: path substring.
-        command_lower.contains(&format!("/{}/", marker))
-    })
-}
-
-fn ls_extract_csrf(command: &str, csrf_flag: Option<&str>) -> Option<String> {
-    csrf_flag
-        .map(|flag| ls_extract_flag(command, flag))
-        .unwrap_or_else(|| Some(String::new()))
-}
-
-/// Extract value of a CLI flag from a command string.
-/// Handles both `--flag value` and `--flag=value` forms.
-fn ls_extract_flag(command: &str, flag: &str) -> Option<String> {
-    let parts: Vec<&str> = command.split_whitespace().collect();
-    let flag_eq = format!("{}=", flag);
-    for (i, part) in parts.iter().enumerate() {
-        if *part == flag {
-            if i + 1 < parts.len() {
-                return Some(parts[i + 1].to_string());
-            }
-        } else if part.starts_with(&flag_eq) {
-            return Some(part[flag_eq.len()..].to_string());
-        }
-    }
-    None
-}
-
-/// Parse listening port numbers from `lsof -nP -iTCP -sTCP:LISTEN` output.
-fn ls_parse_listening_ports(output: &str) -> Vec<i32> {
-    let mut ports = std::collections::BTreeSet::new();
-    for line in output.lines() {
-        if !line.contains("LISTEN") {
-            continue;
-        }
-        // lsof -nP output: ... TCP 127.0.0.1:PORT (LISTEN)  or  ... TCP *:PORT
-        // Scan tokens in reverse to find the address:port token.
-        for token in line.split_whitespace().rev() {
-            if let Some(colon_pos) = token.rfind(':') {
-                let port_str = &token[colon_pos + 1..];
-                if let Ok(port) = port_str.parse::<i32>() {
-                    if port > 0 && port < 65536 {
-                        ports.insert(port);
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    ports.into_iter().collect()
 }
 
 fn inject_keychain<'js>(
@@ -2593,36 +2309,5 @@ mod tests {
         let (fish_arg1, fish_arg2, _) = env_shell_args("fish", "CODEX_HOME");
         assert_eq!(fish_arg1, "-l");
         assert_eq!(fish_arg2, "-c");
-    }
-
-    #[test]
-    fn ls_process_matches_exact_agy_executable() {
-        assert!(ls_process_matches(
-            "/usr/bin/agy --dangerously-skip-permissions --conversation test",
-            "agy"
-        ));
-        assert!(ls_process_matches("AGY --conversation test", "agy"));
-        assert!(!ls_process_matches(
-            "/usr/bin/agy-helper --conversation test",
-            "agy"
-        ));
-    }
-
-    #[test]
-    fn ls_markerless_discovery_accepts_missing_markers_and_csrf() {
-        let opts: LsDiscoverOpts = serde_json::from_str(r#"{"processName":"agy","markers":[]}"#)
-            .expect("markerless discovery options");
-
-        assert!(opts.csrf_flag.is_none());
-        assert_eq!(
-            ls_extract_csrf("/usr/bin/agy --conversation test", None),
-            Some(String::new())
-        );
-        assert!(ls_has_marker(
-            "/usr/bin/agy --conversation test",
-            &None,
-            &None,
-            &opts.markers
-        ));
     }
 }

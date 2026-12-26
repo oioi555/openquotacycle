@@ -26,6 +26,5 @@ export type SettingsPluginConfig = {
   windowStarter?: SettingsWindowStarterConfig;
   basePluginId?: string;
   claudeConfigDir?: string;
-  antigravityAgyAutoWake?: boolean;
   grokAutoWake?: boolean;
 };

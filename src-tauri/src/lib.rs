@@ -1,4 +1,5 @@
 mod claude_accounts;
+mod cli_usage;
 mod config;
 mod credential_wake;
 mod legacy_migration;

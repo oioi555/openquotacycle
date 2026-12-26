@@ -96,65 +96,9 @@ describe("overview dashboard", () => {
   });
 });
 
-describe("overview Start agy", () => {
+describe("overview Start grok", () => {
   afterEach(() => {
     appUiController.resetState();
-  });
-
-  function staleAntigravity(): DisplayPluginState {
-    return {
-      meta: {
-        id: "antigravity",
-        name: "Antigravity",
-        iconUrl: "antigravity.svg",
-        brandColor: "#000000",
-        lines: [],
-      },
-      data: {
-        providerId: "antigravity",
-        displayName: "Antigravity",
-        iconUrl: "antigravity.svg",
-        lines: [],
-        statuses: [{ text: "Stale", tone: "warning" }],
-      },
-      loading: false,
-      refreshing: false,
-      error: null,
-      staleError: null,
-      lastManualRefreshAt: null,
-      lastUpdatedAt: Date.now(),
-    };
-  }
-
-  it("shows Start agy on Stale when auto is off and agy is on PATH", async () => {
-    const onStartAgy = vi.fn();
-    render(OverviewPage, {
-      props: {
-        plugins: [staleAntigravity()],
-        displayMode: "left",
-        resetTimerDisplayMode: "relative",
-        agyAvailable: true,
-        antigravityAgyAutoWake: false,
-        onStartAgy,
-      },
-    });
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Antigravity session expired. Start Antigravity or agy and try again.");
-    await fireEvent.click(screen.getByRole("button", { name: "Start agy" }));
-    expect(onStartAgy).toHaveBeenCalledWith("antigravity");
-  });
-
-  it("hides Start agy when agy is missing", () => {
-    render(OverviewPage, {
-      props: {
-        plugins: [staleAntigravity()],
-        displayMode: "left",
-        resetTimerDisplayMode: "relative",
-        agyAvailable: false,
-        antigravityAgyAutoWake: false,
-      },
-    });
-    expect(screen.queryByRole("button", { name: "Start agy" })).toBeNull();
   });
 
   function grokCredentialPlugin(): DisplayPluginState {
@@ -202,7 +146,7 @@ describe("overview Start agy", () => {
   }
 
   it("shows Start grok on credential error when grok is available, including while auto is on", async () => {
-    const onStartAgy = vi.fn();
+    const onWake = vi.fn();
     render(OverviewPage, {
       props: {
         plugins: [grokCredentialPlugin()],
@@ -210,11 +154,11 @@ describe("overview Start agy", () => {
         resetTimerDisplayMode: "relative",
         grokAvailable: true,
         grokAutoWake: true,
-        onStartAgy,
+        onWake,
       },
     });
     await fireEvent.click(screen.getByRole("button", { name: "Start grok" }));
-    expect(onStartAgy).toHaveBeenCalledWith("grok");
+    expect(onWake).toHaveBeenCalledWith("grok");
   });
 
   it("hides Start grok when the CLI is missing", () => {

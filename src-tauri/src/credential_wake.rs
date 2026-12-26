@@ -22,26 +22,17 @@ struct WakeSpec {
     argv: &'static [&'static str],
 }
 
-const SPECS: &[WakeSpec] = &[
-    WakeSpec {
-        id: "antigravity",
-        executable: "agy",
-        argv: &["-p", "/quota", "--print-timeout", "1m"],
-    },
-    WakeSpec {
-        id: "grok",
-        executable: "grok",
-        argv: &["models"],
-    },
-];
+const SPECS: &[WakeSpec] = &[WakeSpec {
+    id: "grok",
+    executable: "grok",
+    argv: &["models"],
+}];
 
 fn spec_for(provider_id: &str) -> Option<&'static WakeSpec> {
     SPECS.iter().find(|spec| spec.id == provider_id)
 }
 
-/// Pinned argv. Antigravity must not gain `--model` or a free-form prompt.
-/// `--print-timeout 1m` is required: without it `/quota` dies with
-/// `context canceled` even when stdout is drained.
+/// Pinned argv. A wake must not gain a model or a free-form prompt.
 pub fn wake_argv(provider_id: &str) -> Option<Vec<String>> {
     spec_for(provider_id).map(|spec| spec.argv.iter().map(|arg| (*arg).to_string()).collect())
 }
@@ -94,7 +85,6 @@ pub struct WakeResult {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CredentialWakeAvailability {
-    pub antigravity: bool,
     pub grok: bool,
 }
 
@@ -204,7 +194,6 @@ fn terminate_process_group(child: &mut std::process::Child) {
 }
 
 /// Bounded spawn that drains stdout/stderr without keeping them.
-/// `/dev/null` makes `agy -p /quota` die with SIGPIPE mid-slash-command.
 fn run_silent(program: &Path, args: &[String], timeout: Duration) -> WakeResult {
     let mut command = std::process::Command::new(program);
     command.args(args);
@@ -313,8 +302,6 @@ pub fn run_credential_wake(provider_id: &str) -> Result<WakeResult, String> {
 
 pub fn live_availability() -> CredentialWakeAvailability {
     CredentialWakeAvailability {
-        antigravity: spec_for("antigravity")
-            .is_some_and(|spec| find_live_executable(spec).is_some()),
         grok: spec_for("grok").is_some_and(|spec| find_live_executable(spec).is_some()),
     }
 }

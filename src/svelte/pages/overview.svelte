@@ -18,17 +18,15 @@
     crossingGoRemainingMs,
   } from "@/lib/settings";
   import type { DisplayPluginState } from "../controllers/plugin-views.svelte";
-  import { shouldShowWakeAction, credentialWakeProviders } from "@/lib/antigravity-wake";
+  import { shouldShowWakeAction, credentialWakeProviders } from "@/lib/credential-wake";
 
   let {
     plugins,
     visibleProgressLinesByPlugin = {},
     lineOrderByPlugin = {},
     onRetryPlugin,
-    onStartAgy,
-    agyAvailable = false,
+    onWake,
     grokAvailable = false,
-    agyWaking = false,
     grokWaking = false,
     displayMode,
     resetTimerDisplayMode,
@@ -44,10 +42,8 @@
     visibleProgressLinesByPlugin?: HiddenOverviewProgressLines;
     lineOrderByPlugin?: HiddenOverviewProgressLines;
     onRetryPlugin?: (pluginId: string) => void;
-    onStartAgy?: (pluginId: string) => void;
-    agyAvailable?: boolean;
+    onWake?: (pluginId: string) => void;
     grokAvailable?: boolean;
-    agyWaking?: boolean;
     grokWaking?: boolean;
     displayMode: DisplayMode;
     resetTimerDisplayMode: ResetTimerDisplayMode;
@@ -135,18 +131,16 @@
         lastManualRefreshAt={plugin.lastManualRefreshAt}
         lastUpdatedAt={plugin.lastUpdatedAt}
         onRetry={onRetryPlugin ? () => onRetryPlugin(plugin.meta.id) : undefined}
-        showStartAgy={shouldShowWakeAction({
+        showWake={shouldShowWakeAction({
           pluginId: plugin.meta.id,
-          available: plugin.meta.id === "grok" ? grokAvailable : agyAvailable,
+          available: grokAvailable,
           error: plugin.error,
           staleError: plugin.staleError,
-          data: plugin.data,
         })}
-        startAgyBusy={plugin.meta.id === "grok" ? grokWaking : agyWaking}
-        wakeAriaLabel={credentialWakeProviders[plugin.meta.id]?.ariaLabel ?? "Start agy"}
-        wakeTooltip={credentialWakeProviders[plugin.meta.id]?.tooltip ?? "Start agy to refresh the session"}
-        wakeNotice={credentialWakeProviders[plugin.meta.id]?.fallbackNotice}
-        onStartAgy={onStartAgy ? () => onStartAgy(plugin.meta.id) : undefined}
+        wakeBusy={grokWaking}
+        wakeAriaLabel={credentialWakeProviders[plugin.meta.id]?.ariaLabel}
+        wakeTooltip={credentialWakeProviders[plugin.meta.id]?.tooltip}
+        onWake={onWake ? () => onWake(plugin.meta.id) : undefined}
         scopeFilter="all"
         hiddenProgressLabels={effectiveHiddenOverviewLabels(
           plugin.meta,

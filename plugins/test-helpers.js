@@ -73,8 +73,8 @@ export const makeCtx = () => {
       http: {
         request: vi.fn(),
       },
-      ls: {
-        discover: vi.fn(() => null),
+      cli: {
+        readUsage: vi.fn(() => JSON.stringify({ status: "missing", stdout: "", stderr: "" })),
       },
       log: {
         trace: vi.fn(),

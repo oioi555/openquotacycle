@@ -70,9 +70,6 @@ class PluginViews {
             pluginSettings.overviewLineOrder?.[id],
           ),
           ...(windowStarter ? { windowStarter } : {}),
-          ...(id === "antigravity"
-            ? { antigravityAgyAutoWake: pluginSettings.antigravityAgyAutoWake === true }
-            : {}),
           ...(id === "grok" ? { grokAutoWake: pluginSettings.grokAutoWake === true } : {}),
         };
       })

@@ -51,10 +51,8 @@
         {visibleProgressLinesByPlugin}
         {lineOrderByPlugin}
         onRetryPlugin={(id) => probeController.handleRetryPlugin(id)}
-        onStartAgy={(pluginId) => void credentialWakeController.wakeAndReprobe(pluginId)}
-        agyAvailable={credentialWakeController.availableById.antigravity === true}
+        onWake={(pluginId) => void credentialWakeController.wakeAndReprobe(pluginId)}
         grokAvailable={credentialWakeController.availableById.grok === true}
-        agyWaking={credentialWakeController.waking}
         grokWaking={credentialWakeController.isWaking("grok")}
         displayMode={appPreferencesController.displayMode}
         resetTimerDisplayMode={appPreferencesController.resetTimerDisplayMode}
@@ -113,7 +111,6 @@
           settingsController.handleWindowStarterWindow(pluginId, windowId, enabled)}
         onWindowStarterRunner={(pluginId, runnerId) =>
           settingsController.handleWindowStarterRunner(pluginId, runnerId)}
-        onAntigravityAgyAutoWake={(enabled) => settingsController.handleAntigravityAgyAutoWake(enabled)}
         onGrokAutoWake={(enabled) => settingsController.handleGrokAutoWake(enabled)}
       />
     {:else if screen === "settings"}

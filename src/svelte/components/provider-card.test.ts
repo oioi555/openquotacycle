@@ -116,62 +116,21 @@ describe("providerCard — usage-refresh rendering states", () => {
     expect(screen.queryByText("Peak Hours")).toBeNull();
   });
 
-  it("shows Start agy inside the error callout and calls onStartAgy", async () => {
-    const onStartAgy = vi.fn();
-    renderCard({
-      error: "Antigravity session expired. Start Antigravity or agy and try again.",
-      showStartAgy: true,
-      onStartAgy,
-    });
-    const alert = screen.getByRole("alert");
-    const button = screen.getByRole("button", { name: "Start agy" });
-    expect(alert.querySelector('[data-slot="notice-title"]')?.textContent).toBe(
-      "Antigravity session expired.",
-    );
-    expect(alert.querySelector('[data-slot="notice-detail"]')?.textContent).toContain(
-      "Start Antigravity or agy and try again.",
-    );
-    expect(alert.contains(button)).toBe(true);
-    expect(button.closest("[data-slot='notice-action']")).not.toBeNull();
-    expect(alert.querySelector('[data-slot="notice-copy"]')?.contains(button)).toBe(false);
-    expect(button).not.toHaveTextContent("Start agy");
-    expect(button.querySelector("svg")).not.toBeNull();
-    await fireEvent.pointerEnter(button);
-    await waitFor(() => {
-      expect(screen.getByText("Start agy to refresh the session")).toBeTruthy();
-    });
-    await fireEvent.click(button);
-    expect(onStartAgy).toHaveBeenCalled();
-  });
-
-  it("keeps Start agy visible and busy while wake is in flight", () => {
-    renderCard({
-      error: "Antigravity session expired. Start Antigravity or agy and try again.",
-      showStartAgy: true,
-      startAgyBusy: true,
-      onStartAgy: vi.fn(),
-    });
-    const button = screen.getByRole("button", { name: "Start agy" });
-    expect(button).toHaveProperty("disabled", true);
-    expect(button.getAttribute("aria-busy")).toBe("true");
-    expect(button.querySelector("svg")?.classList.contains("animate-spin")).toBe(true);
-  });
-
-  it("hides Start agy by default", () => {
-    renderCard({ error: "Antigravity session expired. Start Antigravity or agy and try again." });
-    expect(screen.queryByRole("button", { name: "Start agy" })).toBeNull();
+  it("shows no wake action by default", () => {
+    renderCard({ error: "Not signed in to Antigravity. Run agy in a terminal to sign in." });
+    expect(screen.getByRole("alert")).toHaveTextContent("Not signed in to Antigravity.");
+    expect(document.querySelector("[data-slot='notice-action']")).toBeNull();
   });
 
   it("shows Start grok inside the credential callout", async () => {
-    const onStartAgy = vi.fn();
+    const onWake = vi.fn();
     renderCard({
       name: "Grok",
       error: "Grok session expired. Start Grok Build and try again.",
-      showStartAgy: true,
-      onStartAgy,
+      showWake: true,
+      onWake,
       wakeAriaLabel: "Start grok",
       wakeTooltip: "Start grok to refresh the session",
-      wakeNotice: "Grok session expired. Start Grok Build and try again.",
     });
     const alert = screen.getByRole("alert");
     const button = screen.getByRole("button", { name: "Start grok" });
@@ -187,44 +146,21 @@ describe("providerCard — usage-refresh rendering states", () => {
       expect(screen.getByText("Start grok to refresh the session")).toBeTruthy();
     });
     await fireEvent.click(button);
-    expect(onStartAgy).toHaveBeenCalled();
+    expect(onWake).toHaveBeenCalled();
   });
 
   it("keeps Start grok visible and busy while wake is in flight", () => {
     renderCard({
       error: "Grok session expired. Start Grok Build and try again.",
-      showStartAgy: true,
-      startAgyBusy: true,
-      onStartAgy: vi.fn(),
+      showWake: true,
+      wakeBusy: true,
+      onWake: vi.fn(),
       wakeAriaLabel: "Start grok",
     });
     const button = screen.getByRole("button", { name: "Start grok" });
     expect(button).toHaveProperty("disabled", true);
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.querySelector("svg")?.classList.contains("animate-spin")).toBe(true);
-  });
-
-  it("shows Start agy inside the Stale callout with the start-agy notice", () => {
-    const onStartAgy = vi.fn();
-    renderCard({
-      name: "Antigravity",
-      statuses: [{ text: "Stale", tone: "warning" }],
-      lines: [progressLine("Session")],
-      showStartAgy: true,
-      onStartAgy,
-    });
-    const alert = screen.getByRole("alert");
-    const button = screen.getByRole("button", { name: "Start agy" });
-    expect(alert.querySelector('[data-slot="notice-title"]')?.textContent).toBe(
-      "Antigravity session expired.",
-    );
-    expect(alert.querySelector('[data-slot="notice-detail"]')?.textContent).toContain(
-      "Start Antigravity or agy and try again.",
-    );
-    expect(alert.contains(button)).toBe(true);
-    expect(button.closest("[data-slot='notice-action']")).not.toBeNull();
-    expect(alert.querySelector('[data-slot="notice-copy"]')?.contains(button)).toBe(false);
-    expect(screen.getByText("Stale")).toBeTruthy();
   });
 
   it("splits two-sentence stale notices the same way with or without an action", () => {

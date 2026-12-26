@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createBatchId, credentialWakeAvailability, runWindowStarterCli, showDesktopNotification, startProbeBatch, updateGlobalShortcut, wakeAntigravityAgy, wakeCredential } from "./backend";
+import { createBatchId, credentialWakeAvailability, runWindowStarterCli, showDesktopNotification, startProbeBatch, updateGlobalShortcut, wakeCredential } from "./backend";
 
 const invokeMock = vi.hoisted(() => vi.fn());
 
@@ -73,15 +73,6 @@ describe("backend command wrappers", () => {
     });
   });
 
-  it("wakeAntigravityAgy invokes credential_wake with providerId antigravity", async () => {
-    invokeMock.mockResolvedValue({ status: "spawned", durationMs: 7, exitCode: 0 });
-
-    const result = await wakeAntigravityAgy();
-
-    expect(invokeMock).toHaveBeenCalledWith("credential_wake", { providerId: "antigravity" });
-    expect(result.status).toBe("spawned");
-  });
-
   it("wakeCredential invokes credential_wake with camelCase providerId", async () => {
     invokeMock.mockResolvedValue({ status: "spawned", durationMs: 3, exitCode: 0 });
 
@@ -92,11 +83,10 @@ describe("backend command wrappers", () => {
   });
 
   it("credentialWakeAvailability invokes credential_wake_availability", async () => {
-    invokeMock.mockResolvedValue({ antigravity: true, grok: false });
+    invokeMock.mockResolvedValue({ grok: true });
 
     await expect(credentialWakeAvailability()).resolves.toEqual({
-      antigravity: true,
-      grok: false,
+      grok: true,
     });
     expect(invokeMock).toHaveBeenCalledWith("credential_wake_availability");
   });

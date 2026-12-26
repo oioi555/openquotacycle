@@ -299,7 +299,6 @@ class SettingsController {
     delete nextSettings.overviewLineOrder;
     delete nextSettings.visibleOverviewProgressLines;
     delete nextSettings.windowStarterByPlugin;
-    delete nextSettings.antigravityAgyAutoWake;
     delete nextSettings.grokAutoWake;
     this.commitSettings(nextSettings, "Failed to reset all customization:");
     this.handleTimelineCardRowsReset();
@@ -434,15 +433,6 @@ class SettingsController {
 
   handleWindowStarterRunner(pluginId: string, runnerId: string): void {
     this.commitWindowStarterOverride(pluginId, (current) => ({ ...current, runnerId }));
-  }
-
-  handleAntigravityAgyAutoWake(enabled: boolean): void {
-    const pluginSettings = this.pluginSettings;
-    if (!pluginSettings) return;
-    const nextSettings: PluginSettings = { ...pluginSettings };
-    if (enabled) nextSettings.antigravityAgyAutoWake = true;
-    else delete nextSettings.antigravityAgyAutoWake;
-    this.commitSettings(nextSettings, "Failed to save Antigravity auto-start agy:");
   }
 
   handleGrokAutoWake(enabled: boolean): void {

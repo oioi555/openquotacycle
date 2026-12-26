@@ -26,7 +26,6 @@
     onWindowStarterParticipation,
     onWindowStarterWindow,
     onWindowStarterRunner,
-    onAntigravityAgyAutoWake,
     onGrokAutoWake,
   }: {
     plugin: SettingsPluginConfig;
@@ -35,7 +34,6 @@
     onWindowStarterParticipation?: (pluginId: string, enabled: boolean) => void;
     onWindowStarterWindow?: (pluginId: string, windowId: string, enabled: boolean) => void;
     onWindowStarterRunner?: (pluginId: string, runnerId: string) => void;
-    onAntigravityAgyAutoWake?: (enabled: boolean) => void;
     onGrokAutoWake?: (enabled: boolean) => void;
   } = $props();
 
@@ -289,29 +287,6 @@
               <Copy />
             {/if}
           </Button>
-        </li>
-      </ul>
-    </section>
-  {/if}
-
-  {#if plugin.id === "antigravity"}
-    <section aria-label="Credentials" class="space-y-3">
-      <h3 class="mb-1.5 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Credentials
-      </h3>
-      <p class="px-1 text-xs text-muted-foreground">
-        When quota is stale, run <code class="font-mono">agy -p /quota</code> to refresh the official CLI token. Does not start a 5-hour window.
-      </p>
-      <ul class="ui-list divide-y divide-border">
-        <li class="flex items-center gap-2 px-3 py-2.5 text-sm">
-          <span class="flex-1 truncate">Auto-start agy</span>
-          <Switch
-            checked={plugin.antigravityAgyAutoWake === true}
-            aria-label="Auto-start agy"
-            onCheckedChange={(checked) => {
-              onAntigravityAgyAutoWake?.(checked === true);
-            }}
-          />
         </li>
       </ul>
     </section>

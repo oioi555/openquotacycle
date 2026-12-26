@@ -10,7 +10,7 @@ import {
   isEnabled as isAutostartEnabled,
 } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { AntigravityWakeResult } from "@/lib/antigravity-wake";
+import type { CredentialWakeResult } from "@/lib/credential-wake";
 import type { PluginMeta, PluginOutput } from "@/lib/plugin-types";
 import type { GlobalShortcut } from "@/lib/settings";
 
@@ -119,16 +119,11 @@ export async function runWindowStarterCli(args: {
 }
 
 export type CredentialWakeAvailability = {
-  antigravity: boolean;
   grok: boolean;
 };
 
-export async function wakeCredential(providerId: string): Promise<AntigravityWakeResult> {
-  return invoke<AntigravityWakeResult>("credential_wake", { providerId });
-}
-
-export async function wakeAntigravityAgy(): Promise<AntigravityWakeResult> {
-  return wakeCredential("antigravity");
+export async function wakeCredential(providerId: string): Promise<CredentialWakeResult> {
+  return invoke<CredentialWakeResult>("credential_wake", { providerId });
 }
 
 export async function credentialWakeAvailability(): Promise<CredentialWakeAvailability> {

@@ -27,7 +27,6 @@ export type PluginSettings = {
   /** Window Starter participation/runner/window overrides. Absent key = plugin defaults. */
   windowStarterByPlugin?: WindowStarterByPlugin;
   /** Antigravity: spawn `agy -p /quota --print-timeout 1m` when quota is stale or credentials expired. Default off. */
-  antigravityAgyAutoWake?: boolean;
   /** Grok: spawn `grok models` when credentials expired. Default off. */
   grokAutoWake?: boolean;
 };
@@ -356,7 +355,6 @@ export async function loadPluginSettings(): Promise<StoredPluginSettings> {
   const windowStarterByPlugin = sanitizeWindowStarterByPlugin(
     stored.windowStarterByPlugin,
   );
-  const antigravityAgyAutoWake = stored.antigravityAgyAutoWake === true;
   const grokAutoWake = stored.grokAutoWake === true;
   return {
     order: Array.isArray(stored.order)
@@ -372,7 +370,6 @@ export async function loadPluginSettings(): Promise<StoredPluginSettings> {
     ...(hiddenOverviewStatistics.length > 0 ? { hiddenOverviewStatistics } : {}),
     ...(Object.keys(overviewLineOrder).length > 0 ? { overviewLineOrder } : {}),
     ...(Object.keys(windowStarterByPlugin).length > 0 ? { windowStarterByPlugin } : {}),
-    ...(antigravityAgyAutoWake ? { antigravityAgyAutoWake: true } : {}),
     ...(grokAutoWake ? { grokAutoWake: true } : {}),
   };
 }
@@ -512,7 +509,6 @@ export function normalizePluginSettings(
     ...(Object.keys(visibleOverviewProgressLines).length > 0 ? { visibleOverviewProgressLines } : {}),
     ...(Object.keys(overviewLineOrder).length > 0 ? { overviewLineOrder } : {}),
     ...(Object.keys(windowStarterByPlugin).length > 0 ? { windowStarterByPlugin } : {}),
-    ...(settings.antigravityAgyAutoWake === true ? { antigravityAgyAutoWake: true } : {}),
     ...(settings.grokAutoWake === true ? { grokAutoWake: true } : {}),
   };
 }
@@ -575,7 +571,6 @@ export function arePluginSettingsEqual(
       if (leftWindows[windowId]?.enabled !== rightWindows[windowId]?.enabled) return false;
     }
   }
-  if (Boolean(a.antigravityAgyAutoWake) !== Boolean(b.antigravityAgyAutoWake)) return false;
   if (Boolean(a.grokAutoWake) !== Boolean(b.grokAutoWake)) return false;
   return true;
 }

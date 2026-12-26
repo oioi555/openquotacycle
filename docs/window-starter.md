@@ -28,9 +28,7 @@ A start needs all of: plugin enabled, participation on for that window, the decl
 
 Idle means the reset is expired, or usage is 0% with no reset time. A future `resetsAt` is Active even when rounded `used` is 0%. Overview then shows the countdown, and a successful start is confirmed from that reset. Window Starter does not treat `used > 0` as the started signal and does not retry because usage stayed rounded to 0%.
 
-After a boot with an expired Antigravity token and no local server, the plugin may show a `Stale` snapshot. The starter can classify that stale 5-hour line as idle and run `agy` once. `agy` refreshes its OS keyring token first, so confirmation polls hit Cloud Code without the IDE.
-
-Credential wake is a different host command (Antigravity `agy -p /quota --print-timeout 1m`, Grok `grok models`). It is not a Window Starter attempt, does not use the pins below, and does not write a start log. Grok Build is not a catalog runner. See [Antigravity Credential Renewal](providers/antigravity.md#credential-renewal) and [Grok Credential Wake](providers/grok.md#credential-wake).
+Credential wake is a different host command (`grok models`). It is not a Window Starter attempt, does not use the pins below, and does not write a start log. Grok Build is not a catalog runner. See [Grok Credential Wake](providers/grok.md#credential-wake).
 
 ## Plugins
 

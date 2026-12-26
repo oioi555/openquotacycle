@@ -508,12 +508,6 @@ describe("settings", () => {
     expect(arePluginSettingsEqual(a, h)).toBe(false)
     expect(
       arePluginSettingsEqual(
-        { order: ["a"], disabled: [], antigravityAgyAutoWake: true },
-        { order: ["a"], disabled: [], antigravityAgyAutoWake: true },
-      ),
-    ).toBe(true)
-    expect(
-      arePluginSettingsEqual(
         { order: ["a"], disabled: [], grokAutoWake: true },
         { order: ["a"], disabled: [], grokAutoWake: true },
       ),
@@ -564,28 +558,6 @@ describe("settings", () => {
     })
     await expect(loadPluginSettings()).resolves.toEqual({
       order: ["grok"],
-      disabled: [],
-    })
-  })
-
-  it("loads antigravityAgyAutoWake when true and drops false", async () => {
-    storeState.set("plugins", {
-      order: ["antigravity"],
-      disabled: [],
-      antigravityAgyAutoWake: true,
-    })
-    await expect(loadPluginSettings()).resolves.toEqual({
-      order: ["antigravity"],
-      disabled: [],
-      antigravityAgyAutoWake: true,
-    })
-    storeState.set("plugins", {
-      order: ["antigravity"],
-      disabled: [],
-      antigravityAgyAutoWake: false,
-    })
-    await expect(loadPluginSettings()).resolves.toEqual({
-      order: ["antigravity"],
       disabled: [],
     })
   })
@@ -969,24 +941,6 @@ describe("windowStarterByPlugin helpers", () => {
       plugins,
     )
     expect(normalized.windowStarterByPlugin).toEqual({ claude: { enabled: false } })
-  })
-
-  it("keeps antigravityAgyAutoWake only when true", () => {
-    const plugins: PluginMeta[] = [
-      { id: "antigravity", name: "Antigravity", iconUrl: "", lines: [] },
-    ]
-    expect(
-      normalizePluginSettings(
-        { order: ["antigravity"], disabled: [], antigravityAgyAutoWake: true },
-        plugins,
-      ).antigravityAgyAutoWake,
-    ).toBe(true)
-    expect(
-      normalizePluginSettings(
-        { order: ["antigravity"], disabled: [], antigravityAgyAutoWake: false },
-        plugins,
-      ).antigravityAgyAutoWake,
-    ).toBeUndefined()
   })
 
   it("keeps grokAutoWake only when true", () => {
