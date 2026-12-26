@@ -794,12 +794,8 @@ describe("antigravity plugin", () => {
     expect(calledUrls.some((url) => url.includes("fetchAvailableModels"))).toBe(false)
   })
 
-  it("reports separate Argon Wk bucket without merging into Weekly and declares it in manifest", async () => {
-    expect(pluginManifest.lines).toEqual(
-      expect.arrayContaining([
-        { type: "progress", label: "Argon Wk", scope: "overview", visibleByDefault: true },
-      ])
-    )
+  it("ignores the retired Argon weekly bucket", async () => {
+    expect(pluginManifest.lines.map((line) => line.label)).not.toContain("Argon Wk")
 
     const ctx = makeCtx()
     const futureExpiry = Math.floor(Date.now() / 1000) + 3600
@@ -813,7 +809,6 @@ describe("antigravity plugin", () => {
         { bucketId: "gemini-argon-wtu-weekly", remainingFraction: 0.78, resetTime: "2026-07-06T06:00:00Z" },
       ],
     })
-
     ctx.host.http.request.mockImplementation((opts) => {
       if (String(opts.url).includes("retrieveUserQuotaSummary")) {
         return { status: 200, bodyText: JSON.stringify(summaryWithArgon) }
@@ -824,20 +819,8 @@ describe("antigravity plugin", () => {
     const plugin = await loadPlugin()
     const result = plugin.probe(ctx)
 
-    expect(result.lines.map((line) => line.label)).toEqual([
-      "Session",
-      "Weekly",
-      "Argon Wk",
-      "Claude",
-      "Claude Wk",
-    ])
-    const weekly = result.lines.find((line) => line.label === "Weekly")
-    const argon = result.lines.find((line) => line.label === "Argon Wk")
-    expect(weekly.used).toBe(10)
-    expect(weekly.resetsAt).toBe("2026-07-06T07:00:00Z")
-    expect(argon.used).toBe(22)
-    expect(argon.resetsAt).toBe("2026-07-06T06:00:00Z")
-    expect(argon.periodDurationMs).toBe(7 * 24 * 60 * 60 * 1000)
+    expect(result.lines.map((line) => line.label)).toEqual(["Session", "Weekly", "Claude", "Claude Wk"])
+    expect(result.lines.find((line) => line.label === "Weekly").used).toBe(10)
   })
 
   it("treats an empty Cloud Code summary as authoritative", async () => {
