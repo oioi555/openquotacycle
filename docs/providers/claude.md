@@ -86,7 +86,7 @@ All windows are enforced simultaneously — hitting any limit throttles the user
 
 **Fallback:** Linux Secret Service, service name `Claude Code-credentials` (same JSON structure).
 
-Stored file/keychain OAuth owns live `/api/oauth/usage` meters. `CLAUDE_CODE_OAUTH_TOKEN` is used only for inference-only plus local spend when no stored OAuth exists (`inferenceOnly` skips the usage endpoint). A five-hour Session with `used === 0` and no parseable `resets_at` omits `resetsAt` so the UI shows `Not started`.
+Stored file/keychain OAuth owns live `/api/oauth/usage` meters. `CLAUDE_CODE_OAUTH_TOKEN` is used only in inference-only mode, when no stored OAuth exists (`inferenceOnly` skips the usage endpoint). A five-hour Session with `used === 0` and no parseable `resets_at` omits `resetsAt` so the UI shows `Not started`.
 
 **Fable:** a `limits[]` entry with `kind: weekly_scoped` and `scope.model.display_name === "Fable"` becomes a weekly Fable percent line (0–100).
 

@@ -22,16 +22,45 @@
     return "~/.local/share/opencode";
   }
 
-  function loadAuthKey(ctx) {
-    const authPath = dataDir(ctx) + "/auth.json";
+  // OpenCode picks the active login, then the newest one. Rows imported from
+  // v1 have a NULL `active`. Only these two integrations are ever selected.
+  const LOGIN_SQL =
+    "SELECT value FROM credential WHERE integration_id IN ('opencode-go','opencode')" +
+    " ORDER BY integration_id = 'opencode-go' DESC, active DESC, time_created DESC, id DESC LIMIT 1";
+
+  function text(value) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  // OpenCode v2 keeps logins in opencode.db. Returns null for a v1 database.
+  function loadV2Login(ctx, dir) {
+    const dbPath = dir + "/opencode.db";
+    let login;
+    try {
+      if (!ctx.host.fs.exists(dbPath)) return null;
+      const rows = ctx.util.tryParseJson(ctx.host.sqlite.query(dbPath, LOGIN_SQL));
+      login = Array.isArray(rows) && rows[0] ? ctx.util.tryParseJson(rows[0].value) : null;
+    } catch (e) {
+      return null;
+    }
+    if (!login || typeof login !== "object") return null;
+    const orgId = text(login.metadata && login.metadata.orgID);
+    if (login.type === "key" && text(login.key)) return { token: text(login.key), orgId: orgId };
+    if (login.type !== "oauth" || !text(login.access)) return null;
+    // OpenCode owns renewal; an expired token is never sent.
+    if (typeof login.expires === "number" && login.expires <= Date.now()) {
+      throw "OpenCode sign-in expired. Open OpenCode to renew it.";
+    }
+    return { token: text(login.access), orgId: orgId };
+  }
+
+  function loadV1Login(ctx, dir) {
+    const authPath = dir + "/auth.json";
     try {
       if (!ctx.host.fs.exists(authPath)) return null;
       const parsed = ctx.util.tryParseJson(ctx.host.fs.readText(authPath));
-      if (!parsed || typeof parsed !== "object") return null;
-      const entry = parsed[PROVIDER_ID];
-      if (!entry || typeof entry !== "object") return null;
-      const key = typeof entry.key === "string" ? entry.key.trim() : "";
-      return key || null;
+      const key = text(parsed && parsed[PROVIDER_ID] && parsed[PROVIDER_ID].key);
+      return key ? { token: key, orgId: "" } : null;
     } catch (e) {
       return null;
     }
@@ -120,14 +149,16 @@
     return Number.isFinite(durationMs) && durationMs > 0 ? durationMs : null;
   }
 
-  function fetchUsage(ctx, apiKey) {
+  function fetchUsage(ctx, login) {
+    const headers = {
+      Authorization: "Bearer " + login.token,
+      Accept: "application/json",
+    };
+    if (login.orgId) headers["x-opencode-org-id"] = login.orgId;
     return ctx.util.request({
       method: "GET",
       url: USAGE_URL,
-      headers: {
-        Authorization: "Bearer " + apiKey,
-        Accept: "application/json",
-      },
+      headers: headers,
       timeoutMs: 10000,
     });
   }
@@ -150,102 +181,14 @@
     });
   }
 
-  function dayKey(ms) {
-    const d = new Date(ms);
-    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
-  }
-
-  function fmtTokens(tokens) {
-    if (tokens >= 1000000) return (Math.round(tokens / 100000) / 10) + "M tokens";
-    if (tokens >= 1000) return (Math.round(tokens / 100) / 10) + "k tokens";
-    return String(tokens) + " tokens";
-  }
-
-  function spendLabel(cost, tokens) {
-    if (cost != null) return "$" + cost.toFixed(2) + " · " + fmtTokens(tokens);
-    return fmtTokens(tokens);
-  }
-
-  function scanSpend(ctx, dir) {
-    const totals = {};
-    try {
-      if (!ctx.host.fs.exists(dir)) return totals;
-      const names = ctx.host.fs.listDir(dir) || [];
-      const now = new Date();
-      const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 29 * 24 * 60 * 60 * 1000;
-      const sql =
-        "SELECT time_created AS t, json_extract(data,'$.cost') AS cost, COALESCE(json_extract(data,'$.tokens.total'),0) AS tokens, json_extract(data,'$.providerID') AS provider FROM message WHERE time_created >= " +
-        cutoff +
-        " AND json_valid(data) AND json_extract(data,'$.role') = 'assistant' AND json_type(data,'$.cost') IN ('integer','real')";
-      for (let i = 0; i < names.length; i++) {
-        if (!/^opencode.*\.db$/.test(names[i])) continue;
-        let rows;
-        try {
-          rows = ctx.util.tryParseJson(ctx.host.sqlite.query(dir + "/" + names[i], sql));
-        } catch (e) {
-          ctx.host.log.warn("opencode db read failed: " + String(e));
-          continue;
-        }
-        if (!Array.isArray(rows)) continue;
-        for (let j = 0; j < rows.length; j++) {
-          const row = rows[j];
-          if (!row || typeof row !== "object") continue;
-          const provider = row.provider;
-          if (provider !== PROVIDER_ID) continue;
-          const ms = Number(row.t);
-          const cost = Number(row.cost);
-          const tokens = Number(row.tokens);
-          if (!Number.isFinite(ms) || !Number.isFinite(cost) || cost < 0) continue;
-          const key = dayKey(ms);
-          if (!totals[key]) totals[key] = { cost: 0, tokens: 0 };
-          totals[key].cost += cost;
-          if (Number.isFinite(tokens) && tokens > 0) totals[key].tokens += tokens;
-        }
-      }
-    } catch (e) {
-      ctx.host.log.warn("opencode spend scan failed: " + String(e));
-    }
-    return totals;
-  }
-
-  function appendSpend(ctx, lines, totals) {
-    const now = new Date();
-    const today = dayKey(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const y = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
-    const yesterday = dayKey(y.getTime());
-    function push(label, key) {
-      const entry = totals[key];
-      if (!entry) return;
-      lines.push(ctx.line.text({ label: label, value: spendLabel(entry.cost, entry.tokens) }));
-    }
-    push("Today", today);
-    push("Yesterday", yesterday);
-    let cost = 0;
-    let tokens = 0;
-    let any = false;
-    const keys = Object.keys(totals);
-    for (let i = 0; i < keys.length; i++) {
-      any = true;
-      cost += totals[keys[i]].cost;
-      tokens += totals[keys[i]].tokens;
-    }
-    if (any) lines.push(ctx.line.text({ label: "Last 30 Days", value: spendLabel(cost, tokens) }));
-  }
-
   function probe(ctx) {
     const dir = dataDir(ctx);
-    const apiKey = loadAuthKey(ctx);
-    const spend = scanSpend(ctx, dir);
-    if (!apiKey) {
-      const lines = [];
-      appendSpend(ctx, lines, spend);
-      if (lines.length > 0) return { plan: null, lines: lines };
-      throw "Authentication unavailable";
-    }
+    const login = loadV2Login(ctx, dir) || loadV1Login(ctx, dir);
+    if (!login) throw "Authentication unavailable";
 
     let response;
     try {
-      response = fetchUsage(ctx, apiKey);
+      response = fetchUsage(ctx, login);
     } catch (e) {
       throw "Usage unavailable";
     }
@@ -259,9 +202,6 @@
       throw "Authentication failed";
     }
     if (status === 403 && isEntitlementError(body)) {
-      const lines = [];
-      appendSpend(ctx, lines, spend);
-      if (lines.length > 0) return { plan: null, lines: lines };
       throw "No Go subscription";
     }
     if (typeof status !== "number" || !Number.isFinite(status) || status < 200 || status >= 300) {
@@ -273,9 +213,7 @@
       throw "Usage unavailable";
     }
 
-    const lines = buildProgressLines(ctx, usage);
-    appendSpend(ctx, lines, spend);
-    return { plan: "Go", lines: lines, statuses: [deepSeekPeakStatus(ctx)] };
+    return { plan: "Go", lines: buildProgressLines(ctx, usage), statuses: [deepSeekPeakStatus(ctx)] };
   }
 
   globalThis.__openquotacycle_plugin = { id: PROVIDER_ID, probe: probe };

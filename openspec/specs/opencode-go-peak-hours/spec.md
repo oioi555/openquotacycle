@@ -50,9 +50,9 @@ The system SHALL classify an instant as DeepSeek Peak from Monday through Friday
 - **WHEN** an OpenCode Go probe runs between 01:00 and 04:00 UTC or between 06:00 and 10:00 UTC on Saturday or Sunday
 - **THEN** the current status is classified as DeepSeek Off-Peak
 
-### Requirement: OpenCode Go DeepSeek peak status in the provider header
+### Requirement: DeepSeek peak status chip on successful Go probes
 
-Each successful authenticated OpenCode Go probe that returns Go quota meters SHALL expose DeepSeek peak status as a header status chip using `DeepSeek Peak` with the `danger` tone or `DeepSeek Off-Peak` with the `positive` tone according to the current classification. The chip SHALL be visible in the provider header on Overview and SHALL NOT appear as a metric-row badge. It SHALL NOT alter existing quota values, reset metadata, or local Go spend tiles. Probes that omit Go meters, including entitlement-only Go spend output and thrown failures, SHALL NOT emit the chip.
+Each successful OpenCode Go probe SHALL expose DeepSeek peak status as a provider header chip: `DeepSeek Peak` with the `danger` tone, or `DeepSeek Off-Peak` with the `positive` tone. The chip SHALL NOT appear as a metric row or change quota values or reset metadata. A probe that fails, including for a missing Go subscription, SHALL NOT emit the chip.
 
 #### Scenario: Peak status is displayed
 
@@ -69,10 +69,10 @@ Each successful authenticated OpenCode Go probe that returns Go quota meters SHA
 - **WHEN** a successful OpenCode Go probe emits Session, Weekly, or Monthly quota metrics
 - **THEN** adding the DeepSeek peak status chip does not change their usage values, limits, reset timestamps, or period durations
 
-#### Scenario: Entitlement-only spend omits the chip
+#### Scenario: Missing subscription omits the chip
 
-- **WHEN** the usage API reports no Go subscription and the probe still returns local Go spend tiles
-- **THEN** the result contains no DeepSeek peak status chip
+- **WHEN** the usage API reports no Go subscription
+- **THEN** no DeepSeek peak status chip is emitted
 
 #### Scenario: Authentication or usage failure omits the chip
 

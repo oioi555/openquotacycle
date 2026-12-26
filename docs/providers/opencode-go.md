@@ -5,10 +5,14 @@ Tracks account quota using the official authenticated OpenCode Go usage API.
 ## Authentication and source
 
 - **Endpoint:** `GET https://opencode.ai/zen/go/v1/usage`
-- **Authentication:** `Authorization: Bearer <key>` using the existing `opencode-go.key` entry in OpenCode `auth.json`.
+- **Authentication:** `Authorization: Bearer <token>` with OpenCode's own login. OpenQuotaCycle never changes or renews it.
+  1. **OpenCode v2:** the `credential` table in `opencode.db`, integration `opencode-go`, then `opencode`. The active login is used, else the newest. Both API keys and `/connect` sign-ins work. When the login names a workspace, the request adds `x-opencode-org-id`, as OpenCode does.
+  2. **OpenCode v1:** the `opencode-go.key` entry in `auth.json`, used when the database has no usable login.
 - **Data dir:** `OPENCODE_DATA_DIR` if set, else `$XDG_DATA_HOME/opencode`, else `~/.local/share/opencode`.
 - **Provider ID:** `opencode-go`
 - No new credential storage or configuration is required. Connect OpenCode Go in OpenCode first.
+
+The v2 path follows OpenCode's source and documentation but has not been tested with a paid Go account.
 
 ## Quota and reset mapping
 
@@ -32,20 +36,17 @@ OpenQuotaCycle derives the current DeepSeek rate window locally from the plugin 
 - All other times, including the weekday 04:00-06:00 UTC gap and weekends: positive-tone header chip `DeepSeek Off-Peak`
 - Japan time equivalent: Monday-Friday 10:00-13:00 JST and 15:00-19:00 JST
 - The status is recalculated on each automatic or manual plugin refresh
-- Successful Go meters emit the chip; entitlement-only spend and auth/usage failures do not
+- Successful Go meters emit the chip; auth, subscription, and usage failures do not
 - There is no Peak Hours metric row
 
 ## Failures and refresh
 
 Missing/unreadable credentials, other HTTP failures, network failures, and malformed or incomplete usage responses produce an unavailable status instead of quota bars.
 
+- **Expired OpenCode v2 sign-in** → nothing is sent. Open OpenCode to renew it.
 - **401** → Authentication failed (rejected key).
-- **403 `EntitlementError`** (`body.error.type`) → no Go subscription. Go meters are omitted; local spend tiles may still appear.
+- **403 `EntitlementError`** (`body.error.type`) → No Go subscription.
 - **generic 403** → Access denied.
-
-## Local spend
-
-When `opencode*.db` exists under the data dir, the plugin scans message rows with `providerID` `opencode-go` and appends Today / Yesterday / Last 30 Days text lines (`"$X.XX · Nk tokens"`). Zen (`opencode`) and other provider IDs are ignored. Empty periods are omitted. Spend cannot fail the probe when Go meters already succeeded. EntitlementError still allows spend-only output when local Go rows exist; Zen-only local costs do not.
 
 The provider fetches the API on each probe and keeps no private usage cache. Refresh scheduling and in-flight request handling remain controlled by OpenQuotaCycle's existing refresh mechanism.
 
@@ -55,15 +56,13 @@ The local HTTP API does not restore OpenCode Go snapshots from disk on startup, 
 
 Earlier versions summed local assistant-message costs from `opencode.db`, divided them by fixed dollar limits, and inferred window resets. This missed other-device usage and could disagree with server accounting.
 
-Existing `anchorDate` and `usageCorrection` settings are ignored; the file is left untouched. Server quota still requires OpenCode authentication. Local SQLite is only the optional spend tiles above.
+Existing `anchorDate` and `usageCorrection` settings are ignored; the file is left untouched. Server quota still requires OpenCode authentication. The only thing read from `opencode.db` is the login.
 
 ## References
 
-- [Official Go documentation](https://opencode.ai/docs/go/)
+- [Official Go documentation](https://opencode.ai/v2/docs/console/go)
 - [DeepSeek API pricing (peak / off-peak)](https://api-docs.deepseek.com/quick_start/pricing)
-- [Verified upstream usage route](https://github.com/anomalyco/opencode/blob/5b1e31988ed74b821b3a7ca6647188446992aafc/packages/console/app/src/routes/zen/go/v1/usage.ts)
-- [Server quota analysis](https://github.com/anomalyco/opencode/blob/5b1e31988ed74b821b3a7ca6647188446992aafc/packages/console/core/src/subscription.ts)
 - [CodexBar public API request #3065](https://github.com/steipete/CodexBar/issues/3065)
 - [CodexBar percent=1 regression #3216](https://github.com/steipete/CodexBar/issues/3216)
 
-Verified against upstream on 2026-09-05. The current upstream contract agrees with the percentage and reset mapping above.
+Checked against the upstream source and documentation on 2026-12-26. The response format is unchanged. Go, Go Plus, and Go Teams all show as `Go`, because the API does not name the plan.

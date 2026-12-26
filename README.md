@@ -57,7 +57,7 @@ makepkg -si
 - [**Copilot**](docs/providers/copilot.md) — credits, chat, completions
 - [**Cursor**](docs/providers/cursor.md) — Total Usage, Cursor, Other, credits, requests, on-demand, Grok Bot
 - [**Grok**](docs/providers/grok.md) — SuperGrok weekly, Extra Usage PAYG
-- [**OpenCode Go**](docs/providers/opencode-go.md) — 5h, weekly, monthly, local spend, DeepSeek peak hours
+- [**OpenCode Go**](docs/providers/opencode-go.md) — 5h, weekly, monthly, DeepSeek peak hours
 - [**OpenRouter**](docs/providers/openrouter.md) — credits, key limit, period spend
 - [**Z.ai**](docs/providers/zai.md) — session, weekly, tool calls, peak hours
 

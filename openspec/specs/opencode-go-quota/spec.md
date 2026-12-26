@@ -7,18 +7,17 @@ Expose OpenCode Go's server-reported quota windows without deriving account usag
 
 ### Requirement: Authenticated usage API is the quota source of truth
 
-The OpenCode Go provider SHALL request `GET https://opencode.ai/zen/go/v1/usage` with an `Authorization: Bearer <key>` header. The key SHALL be read from the existing `opencode-go.key` entry in the resolved OpenCode data directory; the provider SHALL NOT introduce another credential store or log the key.
+The OpenCode Go provider SHALL request `GET https://opencode.ai/zen/go/v1/usage` with an `Authorization: Bearer <key>` header. The credential SHALL be OpenCode's own login in the resolved data directory: the v2 login database first, then the `opencode-go.key` entry in `auth.json`. The provider SHALL NOT introduce another credential store, change or renew a login, or log a credential.
 
 #### Scenario: Existing OpenCode Go key is available
 
-- **WHEN** `auth.json` contains a non-empty `opencode-go.key`
+- **WHEN** the login database has no usable OpenCode login and `auth.json` contains a non-empty `opencode-go.key`
 - **THEN** the provider requests the fixed HTTPS usage endpoint with that key as a Bearer credential
 - **AND** the provider does not query local SQLite costs to calculate quota
 
 #### Scenario: OpenCode Go key is unavailable
 
-- **WHEN** the auth file is missing, unreadable, malformed, or has no usable key
-- **AND** there is no local hosted spend to show
+- **WHEN** neither the login database nor the auth file has a usable login
 - **THEN** the provider throws an authentication error
 - **AND** it does not emit a Status badge
 - **AND** it does not display a locally estimated quota
@@ -75,34 +74,6 @@ The provider SHALL read `auth.json` and local databases from `$OPENCODE_DATA_DIR
 - **THEN** the provider uses that file for the Go usage request
 - **AND** it does not require `~/.local/share/opencode/auth.json`
 
-### Requirement: Local Go spend tiles
-
-The provider SHALL add Today, Yesterday, and Last 30 Days spend tiles from local `opencode*.db` assistant-message cost and tokens for `opencode-go` rows only. It SHALL NOT mix Zen (`opencode`) rows, OpenCode ChatGPT OAuth usage, or any other provider ID into those tiles. A period with no local Go usage SHALL read as no data rather than `$0.00`.
-
-#### Scenario: Local Go spend exists
-
-- **WHEN** an OpenCode database in the data directory contains `opencode-go` assistant-message costs for today
-- **THEN** the provider emits a Today spend line with that cost and token total
-
-#### Scenario: Zen rows are ignored
-
-- **WHEN** the database also contains assistant-message costs with providerID `opencode`
-- **THEN** those Zen rows are omitted from Today, Yesterday, and Last 30 Days
-
-#### Scenario: Entitlement with Go spend
-
-- **WHEN** the Go usage API reports no Go subscription
-- **AND** local `opencode-go` spend exists
-- **THEN** Session/Weekly/Monthly Go meters are omitted
-- **AND** the Go spend tiles still render
-
-#### Scenario: Entitlement with only Zen spend
-
-- **WHEN** the Go usage API reports no Go subscription
-- **AND** local spend exists only for providerID `opencode`
-- **THEN** the provider does not emit spend tiles
-- **AND** it fails closed as having no Go subscription
-
 ### Requirement: Entitlement errors are not auth failures
 
 A 403 response whose body identifies `EntitlementError` SHALL mean the key is valid but has no Go subscription. The provider SHALL NOT treat that as a rejected key. A 401 SHALL remain a rejected key.
@@ -120,7 +91,7 @@ A 403 response whose body identifies `EntitlementError` SHALL mean the key is va
 
 ### Requirement: Invalid responses fail closed
 
-The provider SHALL treat a non-2xx response other than a 403 `EntitlementError`, a 401, a network failure, invalid JSON, missing Go window, unsupported status, non-numeric/non-finite percent, or invalid `resetsAt` as unavailable for the Go meters. It SHALL NOT silently fall back to local dollar estimates or manual correction data for those meters. Local spend tiles MAY still render from the database when Go meters are unavailable for entitlement reasons.
+The provider SHALL treat a non-2xx response other than a 403 `EntitlementError`, a 401, a network failure, invalid JSON, missing Go window, unsupported status, non-numeric/non-finite percent, or invalid `resetsAt` as unavailable for the Go meters. It SHALL NOT silently fall back to local dollar estimates or manual correction data for those meters.
 
 #### Scenario: Authentication or transport failure
 
@@ -132,3 +103,28 @@ The provider SHALL treat a non-2xx response other than a 403 `EntitlementError`,
 
 - **WHEN** any required Go window lacks an allowed status (`ok` or `rate-limited`), finite numeric percent, or timezone-qualified ISO-8601 `resetsAt`
 - **THEN** the provider shows an unavailable status for the Go meters
+
+### Requirement: OpenCode v2 logins are accepted
+
+The provider SHALL accept an API key or an OAuth sign-in stored by OpenCode v2 for the `opencode-go` or `opencode` integration, preferring `opencode-go`. Among several logins for one integration it SHALL use the active one, else the newest. When the login names a workspace, the request SHALL include it as `x-opencode-org-id`.
+
+#### Scenario: Signed in with OpenCode v2
+
+- **WHEN** the login database holds an unexpired OAuth sign-in for `opencode` with a workspace
+- **THEN** the usage request uses its access token and sends the workspace ID
+
+#### Scenario: Several logins exist
+
+- **WHEN** one integration has an older active login and a newer inactive one
+- **THEN** the active login is used
+
+#### Scenario: Sign-in has expired
+
+- **WHEN** the selected OAuth sign-in is expired
+- **THEN** no usage request is sent
+- **AND** the error says to open OpenCode to renew the sign-in
+
+#### Scenario: Other logins are left alone
+
+- **WHEN** the login database also holds logins for other providers
+- **THEN** the provider does not read them

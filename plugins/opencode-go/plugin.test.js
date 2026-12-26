@@ -25,6 +25,20 @@ function setResponse(ctx, body = FIXTURE, status = 200) {
   });
 }
 
+const DB_PATH = "~/.local/share/opencode/opencode.db";
+
+// Answers each query like a database that has only the given tables.
+function setDb(ctx, tables) {
+  ctx.host.fs.writeText(DB_PATH, "sqlite");
+  ctx.host.sqlite.query.mockImplementation((_path, sql) => {
+    const table = /FROM (\w+)/.exec(sql)[1];
+    if (!tables[table]) throw new Error(`sqlite3 error: no such table: ${table}`);
+    return JSON.stringify(tables[table]);
+  });
+}
+
+const setLogin = (ctx, login) => setDb(ctx, { credential: [{ value: JSON.stringify(login) }] });
+
 function usageWithPercent(percent) {
   return {
     usage: {
@@ -72,9 +86,6 @@ describe("opencode-go plugin", () => {
       { type: "progress", label: "Session", scope: "overview", visibleByDefault: true },
       { type: "progress", label: "Weekly", scope: "overview", visibleByDefault: true },
       { type: "progress", label: "Monthly", scope: "detail", visibleByDefault: true },
-      { type: "text", label: "Today", scope: "detail" },
-      { type: "text", label: "Yesterday", scope: "detail" },
-      { type: "text", label: "Last 30 Days", scope: "detail" },
     ]);
     await loadPlugin();
   });
@@ -241,7 +252,19 @@ describe("opencode-go plugin", () => {
     expect(() => plugin.probe(ctx)).toThrow("Access denied");
   });
 
-  it("throws when 403 EntitlementError has no local spend", async () => {
+  it("reads only the login from the OpenCode database, never its history", async () => {
+    const ctx = makeCtx();
+    setAuth(ctx);
+    setDb(ctx, { credential: [], message: [{}], session_message: [{}] });
+    setResponse(ctx);
+
+    const result = (await loadPlugin()).probe(ctx);
+    expect(result.lines.map((line) => line.label)).toEqual(["Session", "Weekly", "Monthly"]);
+    expect(ctx.host.sqlite.query).toHaveBeenCalledTimes(1);
+    expect(ctx.host.sqlite.query.mock.calls[0][1]).toContain("FROM credential");
+  });
+
+  it("reports a missing subscription on 403 EntitlementError", async () => {
     const ctx = makeCtx();
     setAuth(ctx);
     setResponse(ctx, { error: { type: "EntitlementError" } }, 403);
@@ -379,78 +402,65 @@ describe("opencode-go plugin", () => {
     expect(result.lines[0].label).toBe("Session");
   });
 
-  it("appends local Go spend and ignores Zen rows", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-06T12:00:00.000Z"));
+  it("uses an OpenCode v2 sign-in with its workspace", async () => {
     const ctx = makeCtx();
-    setAuth(ctx);
+    setLogin(ctx, { type: "oauth", access: "v2-access", refresh: "v2-refresh", expires: Date.now() + 60_000, metadata: { orgID: "org_1" } });
     setResponse(ctx);
-    ctx.host.fs.writeText("~/.local/share/opencode/opencode.db", "sqlite");
-    const today = Date.UTC(2026, 2, 6);
-    const yesterday = Date.UTC(2026, 2, 5);
-    ctx.host.sqlite.query.mockReturnValue(
-      JSON.stringify([
-        { t: today, cost: 1.5, tokens: 2000, provider: "opencode-go" },
-        { t: yesterday, cost: 0.25, tokens: 500, provider: "opencode" },
-      ]),
-    );
 
-    const result = (await loadPlugin()).probe(ctx);
-    expect(result.plan).toBe("Go");
-    expect(result.lines.find((line) => line.label === "Today").value).toBe("$1.50 · 2k tokens");
-    expect(result.lines.find((line) => line.label === "Yesterday")).toBeUndefined();
-    expect(result.lines.find((line) => line.label === "Last 30 Days").value).toBe("$1.50 · 2k tokens");
-    vi.useRealTimers();
+    expect((await loadPlugin()).probe(ctx).plan).toBe("Go");
+    const request = ctx.host.http.request.mock.calls[0][0];
+    expect(request.url).toBe(USAGE_URL);
+    expect(request.headers.Authorization).toBe("Bearer v2-access");
+    expect(request.headers["x-opencode-org-id"]).toBe("org_1");
+    expect(JSON.stringify(ctx.host.http.request.mock.calls)).not.toContain("v2-refresh");
   });
 
-  it("shows Go spend without Go meters on EntitlementError", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-06T12:00:00.000Z"));
+  it("prefers a v2 key over auth.json and omits the workspace header without one", async () => {
     const ctx = makeCtx();
-    setAuth(ctx);
-    setResponse(ctx, { error: { type: "EntitlementError" } }, 403);
-    ctx.host.fs.writeText("~/.local/share/opencode/opencode.db", "sqlite");
-    ctx.host.sqlite.query.mockReturnValue(
-      JSON.stringify([{ t: Date.UTC(2026, 2, 6), cost: 2, tokens: 1000, provider: "opencode-go" }]),
-    );
+    setAuth(ctx, "v1-key");
+    setLogin(ctx, { type: "key", key: "v2-key" });
+    setResponse(ctx);
 
-    const result = (await loadPlugin()).probe(ctx);
-    expect(result.plan).toBeNull();
-    expect(result.lines.find((line) => line.label === "Session")).toBeUndefined();
-    expect(result.lines.find((line) => line.label === "Today").value).toBe("$2.00 · 1k tokens");
-    expect(result.statuses).toBeUndefined();
-    vi.useRealTimers();
+    (await loadPlugin()).probe(ctx);
+    const { headers } = ctx.host.http.request.mock.calls[0][0];
+    expect(headers.Authorization).toBe("Bearer v2-key");
+    expect(headers).not.toHaveProperty("x-opencode-org-id");
   });
 
-  it("throws on EntitlementError when local spend is only Zen", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-06T12:00:00.000Z"));
+  it.each([
+    ["no credential table", {}],
+    ["no OpenCode login", { credential: [] }],
+    ["a malformed login", { credential: [{ value: "{" }] }],
+    ["an unknown login type", { credential: [{ value: JSON.stringify({ type: "external" }) }] }],
+  ])("falls back to auth.json with %s", async (_name, tables) => {
     const ctx = makeCtx();
-    setAuth(ctx);
-    setResponse(ctx, { error: { type: "EntitlementError" } }, 403);
-    ctx.host.fs.writeText("~/.local/share/opencode/opencode.db", "sqlite");
-    ctx.host.sqlite.query.mockReturnValue(
-      JSON.stringify([{ t: Date.UTC(2026, 2, 6), cost: 2, tokens: 1000, provider: "opencode" }]),
-    );
+    setAuth(ctx, "v1-key");
+    setDb(ctx, tables);
+    setResponse(ctx);
+
+    (await loadPlugin()).probe(ctx);
+    expect(ctx.host.http.request.mock.calls[0][0].headers.Authorization).toBe("Bearer v1-key");
+  });
+
+  it("does not send an expired v2 sign-in", async () => {
+    const ctx = makeCtx();
+    setLogin(ctx, { type: "oauth", access: "old", expires: Date.now() - 1 });
 
     const plugin = await loadPlugin();
-    expect(() => plugin.probe(ctx)).toThrow("No Go subscription");
-    vi.useRealTimers();
-  });
-
-  it("throws when auth is missing and local spend is only Zen", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-06T12:00:00.000Z"));
-    const ctx = makeCtx();
-    ctx.host.fs.writeText("~/.local/share/opencode/opencode.db", "sqlite");
-    ctx.host.sqlite.query.mockReturnValue(
-      JSON.stringify([{ t: Date.UTC(2026, 2, 6), cost: 2, tokens: 1000, provider: "opencode" }]),
-    );
-
-    const plugin = await loadPlugin();
-    expect(() => plugin.probe(ctx)).toThrow("Authentication unavailable");
+    expect(() => plugin.probe(ctx)).toThrow("OpenCode sign-in expired. Open OpenCode to renew it.");
     expect(ctx.host.http.request).not.toHaveBeenCalled();
-    vi.useRealTimers();
+  });
+
+  it("selects only OpenCode logins, active first and then newest", async () => {
+    const ctx = makeCtx();
+    setLogin(ctx, { type: "key", key: "v2-key" });
+    setResponse(ctx);
+    (await loadPlugin()).probe(ctx);
+
+    const sql = ctx.host.sqlite.query.mock.calls.map(([, query]) => query).find((query) => query.includes("FROM credential"));
+    expect(sql).toContain("integration_id IN ('opencode-go','opencode')");
+    expect(sql).toContain("ORDER BY integration_id = 'opencode-go' DESC, active DESC, time_created DESC");
+    expect(sql).toContain("LIMIT 1");
   });
 
   it.each([
