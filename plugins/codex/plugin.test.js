@@ -1362,4 +1362,39 @@ describe("codex plugin", () => {
       nowSpy.mockRestore()
     }
   })
+
+  it("exposes a thirty-day account window as Monthly by duration", async () => {
+    expect(pluginManifest.lines.find((line) => line.label === "Monthly").visibleByDefault).toBe(true)
+
+    const ctx = makeCtx()
+    ctx.host.fs.writeText("~/.codex/auth.json", JSON.stringify({
+      tokens: { access_token: "token" },
+      last_refresh: new Date().toISOString(),
+    }))
+    const resetAt = Math.floor(Date.now() / 1000) + 86400
+    const win = (used, seconds) => ({ used_percent: used, reset_at: resetAt, limit_window_seconds: seconds })
+    const plugin = await loadPlugin()
+    const probe = (planType, primary, secondary) => {
+      ctx.host.http.request.mockReturnValueOnce({
+        status: 200,
+        headers: {},
+        bodyText: JSON.stringify({
+          plan_type: planType,
+          rate_limit: { primary_window: primary, secondary_window: secondary },
+        }),
+      })
+      return plugin.probe(ctx).lines.filter((line) => line.type === "progress")
+    }
+
+    const free = probe("free", win(12, 2592000), null)
+    expect(free.map((line) => line.label)).toEqual(["Monthly"])
+    expect(free[0].used).toBe(12)
+    expect(free[0].periodDurationMs).toBe(2592000000)
+    expect(Date.parse(free[0].resetsAt)).toBe(resetAt * 1000)
+
+    const labels = (...args) => probe(...args).map((line) => line.label)
+    expect(labels("plus", win(20, 604800), win(12, 2592000))).toEqual(["Weekly", "Monthly"])
+    expect(labels("free", win(12, 2592000), win(13, 2592000))).toEqual(["Monthly"])
+    expect(labels("plus", win(10, 18000), win(20, 604800))).toEqual(["Session", "Weekly"])
+  })
 })

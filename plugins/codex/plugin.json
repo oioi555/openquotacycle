@@ -13,6 +13,7 @@
   "lines": [
     { "type": "progress", "label": "Session", "scope": "overview", "visibleByDefault": true },
     { "type": "progress", "label": "Weekly", "scope": "overview", "visibleByDefault": true },
+    { "type": "progress", "label": "Monthly", "scope": "detail", "visibleByDefault": true },
     { "type": "progress", "label": "Luna Reserve", "scope": "detail" },
     { "type": "progress", "label": "Reviews", "scope": "detail" },
     { "type": "text", "label": "Rate Limit Resets", "scope": "detail" },

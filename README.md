@@ -53,7 +53,7 @@ makepkg -si
 
 - [**Antigravity**](docs/providers/antigravity.md) — Session, Weekly, Claude, Claude Wk, optional local spend
 - [**Claude**](docs/providers/claude.md) — session, weekly, extra usage, Fable; [multiple accounts](docs/providers/claude.md#multiple-accounts) (one card per `CLAUDE_CONFIG_DIR` login)
-- [**Codex**](docs/providers/codex.md) — session, weekly, Luna Reserve, reviews, extra usage
+- [**Codex**](docs/providers/codex.md) — session, weekly, monthly (free plan), Luna Reserve, reviews, extra usage
 - [**Copilot**](docs/providers/copilot.md) — credits, chat, completions
 - [**Cursor**](docs/providers/cursor.md) — Total Usage, Cursor, Other, credits, requests, on-demand, Grok Bot
 - [**Grok**](docs/providers/grok.md) — SuperGrok weekly, Extra Usage PAYG

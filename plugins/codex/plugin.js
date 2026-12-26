@@ -394,13 +394,15 @@
       const headerSecondary = readPercent(resp.headers["x-codex-secondary-used-percent"])
 
       // Account-level rate_limit windows are classified by duration for every
-      // plan: 18000 → Session, 604800 → Weekly. Unknown durations are omitted.
+      // plan: 18000 → Session, 604800 → Weekly, 2592000 → Monthly (the only
+      // window on the free plan). Unknown durations are omitted.
       const accountWindows = [
         { window: primaryWindow, header: headerPrimary },
         { window: secondaryWindow, header: headerSecondary },
       ]
       let sessionCandidate = null
       let weeklyCandidate = null
+      let monthlyCandidate = null
       for (const accountWindow of accountWindows) {
         const win = accountWindow.window
         if (!win) continue
@@ -416,6 +418,12 @@
           const used = accountWindow.header !== null ? accountWindow.header : win.used_percent
           if (typeof used === "number") {
             sessionCandidate = { win: win, used: used }
+          }
+        } else if (limit === 2592000) {
+          if (monthlyCandidate) continue
+          const used = accountWindow.header !== null ? accountWindow.header : win.used_percent
+          if (typeof used === "number") {
+            monthlyCandidate = { win: win, used: used }
           }
         }
       }
@@ -437,6 +445,16 @@
           format: { kind: "percent" },
           resetsAt: getResetsAtIso(ctx, nowSec, weeklyCandidate.win),
           periodDurationMs: weeklyCandidate.win.limit_window_seconds * 1000
+        }))
+      }
+      if (monthlyCandidate) {
+        lines.push(ctx.line.progress({
+          label: "Monthly",
+          used: monthlyCandidate.used,
+          limit: 100,
+          format: { kind: "percent" },
+          resetsAt: getResetsAtIso(ctx, nowSec, monthlyCandidate.win),
+          periodDurationMs: monthlyCandidate.win.limit_window_seconds * 1000
         }))
       }
 

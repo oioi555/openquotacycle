@@ -10,7 +10,7 @@
 - **Client ID:** `app_EMoamEEZ73f0CkXaXp7hrann`
 - **Percentages:** integers (0-100)
 - **Timestamps:** unix seconds
-- **Window durations:** seconds (18000 = 5h, 604800 = 7d)
+- **Window durations:** seconds (18000 = 5h, 604800 = 7d, 2592000 = 30d)
 
 The optional [Window Starter](../window-starter.md) defaults to an ephemeral, read-only Codex CLI request with GPT-6 Luna. Customize L2 can switch the harness to OpenCode (`openai/gpt-6-luna`), Hermes (`openai-codex`), or Pi (`openai-codex/gpt-6-luna`, not `openai/`).
 
@@ -73,8 +73,9 @@ Account-level windows (`rate_limit.primary_window` / `rate_limit.secondary_windo
 | `limit_window_seconds` | Display |
 |---|---|
 | `604800` (7 days) | one account-level `Weekly` line for every plan, with the window's actual `reset_at` and a 7-day period |
+| `2592000` (30 days) | one account-level `Monthly` line after Session and Weekly, with the window's actual `reset_at` and a 30-day period; the free plan reports only this window |
 | `18000` (5 hours) | one account-level `Session` line for every plan, with the window's actual `reset_at` and a 5-hour period |
-| absent / other / non-number | not displayed — no Session/Weekly fallback line is fabricated |
+| absent / other / non-number | not displayed — no fallback line is fabricated |
 
 Because classification is position-independent, a weekly allowance returned in `primary_window` behaves identically to one in `secondary_window`, and a **weekly-only** response — `rate_limit` with just a 7-day window in either position and no five-hour window — is handled the same way. When both windows carry a 7-day duration, exactly one `Weekly` line is shown (first emit-capable position wins). When a response carries both a 5-hour and a 7-day window, one `Session` line and one `Weekly` line are shown with `Session` emitted first regardless of which API position carries which duration. Duplicate 5-hour windows likewise collapse to one `Session` line.
 
