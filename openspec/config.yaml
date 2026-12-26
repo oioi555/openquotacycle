@@ -1,5 +1,12 @@
 schema: spec-driven
 
+operations:
+  archive:
+    guidance:
+      - After archiving, commit the archived change folder, the synced main specs, and every file the change touched together in one commit.
+      - Make one commit per change. When several changes touch the same file, split that file's edits so each commit holds only its own change.
+      - Do not push, tag, or release as part of archiving. Wait for the user to ask.
+
 # Project context (optional)
 # This is shown to AI when creating artifacts.
 # Add your tech stack, conventions, style guides, domain knowledge, etc.
