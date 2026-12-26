@@ -2,8 +2,6 @@
   import { PROGRESS_TONE_FILL, type ProgressTone } from "@/lib/progress-tone";
   import { cn } from "@/lib/utils";
 
-  export type { ProgressTone };
-
   let {
     class: className = undefined,
     value = 0,
