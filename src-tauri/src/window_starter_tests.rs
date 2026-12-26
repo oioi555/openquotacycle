@@ -121,7 +121,7 @@ fn claude_haiku_args_via_claude_code_only() {
             "-p",
             "probe now",
             "--model",
-            "claude-haiku-4-5",
+            "claude-haiku-5-5",
             "--tools",
             "",
             "--max-turns",
@@ -170,7 +170,7 @@ fn codex_first_party_args() {
             "--sandbox",
             "read-only",
             "-m",
-            "gpt-5.6-luna",
+            "gpt-6-luna",
             "-c",
             "model_reasoning_effort=\"none\"",
             "ping"
@@ -182,7 +182,7 @@ fn codex_first_party_args() {
 fn codex_opencode_pins_luna() {
     assert_eq!(
         args("codex", "opencode", "session", "ping"),
-        vec!["run", "ping", "-m", "openai/gpt-5.6-luna"]
+        vec!["run", "ping", "-m", "openai/gpt-6-luna"]
     );
     assert!(!args("codex", "opencode", "session", "ping").contains(&"--auto".to_string()));
 }
@@ -197,7 +197,7 @@ fn codex_hermes_pins_openai_codex() {
             "--provider",
             "openai-codex",
             "-m",
-            "gpt-5.6-luna"
+            "gpt-6-luna"
         ]
     );
     assert!(!args("codex", "hermes", "session", "ping").contains(&"--yolo".to_string()));
@@ -212,7 +212,7 @@ fn codex_pi_pins_openai_codex_luna() {
             "-p",
             "ping",
             "--model",
-            "openai-codex/gpt-5.6-luna",
+            "openai-codex/gpt-6-luna",
             "--no-session",
             "--no-tools",
             "--no-context-files",
@@ -223,7 +223,7 @@ fn codex_pi_pins_openai_codex_luna() {
     assert!(
         !args
             .iter()
-            .any(|a| a.starts_with("openai/") && *a != "openai-codex/gpt-5.6-luna")
+            .any(|a| a.starts_with("openai/") && *a != "openai-codex/gpt-6-luna")
     );
 }
 
@@ -293,9 +293,9 @@ fn zai_pi_pins_coding_plan() {
 }
 
 #[test]
-fn antigravity_session_pins_flash_low_without_skip_permissions() {
+fn antigravity_session_pins_helium_low_without_skip_permissions() {
     let args = args("antigravity", "agy", "session", "wake");
-    assert_eq!(args, vec!["-p", "wake", "--model", "gemini-3.8-flash-low"]);
+    assert_eq!(args, vec!["-p", "wake", "--model", "gemini-helium-low"]);
     assert!(
         !args
             .iter()
@@ -307,7 +307,7 @@ fn antigravity_session_pins_flash_low_without_skip_permissions() {
 fn antigravity_claude_window_pins_sonnet() {
     assert_eq!(
         args("antigravity", "agy", "claude", "wake"),
-        vec!["-p", "wake", "--model", "claude-sonnet-4-6"]
+        vec!["-p", "wake", "--model", "claude-sonnet-5-5-low"]
     );
 }
 

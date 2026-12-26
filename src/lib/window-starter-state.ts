@@ -360,19 +360,19 @@ export function getWindowStarterCommand(
     const env = claudeConfigDir
       ? `CLAUDE_CONFIG_DIR=${quoteWindowStarterPrompt(claudeConfigDir)} `
       : ""
-    return `${env}claude -p ${token} --model claude-haiku-4-5 --tools "" --max-turns 1 --no-session-persistence`
+    return `${env}claude -p ${token} --model claude-haiku-5-5 --tools "" --max-turns 1 --no-session-persistence`
   }
   if (pluginId === "codex" && runnerId === "codex") {
-    return `codex exec --ephemeral --skip-git-repo-check --sandbox read-only -m gpt-5.6-luna -c model_reasoning_effort="none" ${token}`
+    return `codex exec --ephemeral --skip-git-repo-check --sandbox read-only -m gpt-6-luna -c model_reasoning_effort="none" ${token}`
   }
   if (pluginId === "codex" && runnerId === "opencode") {
-    return `opencode run ${token} -m openai/gpt-5.6-luna`
+    return `opencode run ${token} -m openai/gpt-6-luna`
   }
   if (pluginId === "codex" && runnerId === "hermes") {
-    return `hermes -z ${token} --provider openai-codex -m gpt-5.6-luna`
+    return `hermes -z ${token} --provider openai-codex -m gpt-6-luna`
   }
   if (pluginId === "codex" && runnerId === "pi") {
-    return `pi -p ${token} --model openai-codex/gpt-5.6-luna --no-session --no-tools --no-context-files --no-approve`
+    return `pi -p ${token} --model openai-codex/gpt-6-luna --no-session --no-tools --no-context-files --no-approve`
   }
   if (pluginId === "zai" && runnerId === "zcode") {
     return `zcode --prompt ${token}`
@@ -387,10 +387,10 @@ export function getWindowStarterCommand(
     return `pi -p ${token} --model zai/glm-5.3-flash --no-session --no-tools --no-context-files --no-approve`
   }
   if (pluginId === "antigravity" && runnerId === "agy" && windowId === "session") {
-    return `agy -p ${token} --model gemini-3.8-flash-low`
+    return `agy -p ${token} --model gemini-helium-low`
   }
   if (pluginId === "antigravity" && runnerId === "agy" && windowId === "claude") {
-    return `agy -p ${token} --model claude-sonnet-4-6`
+    return `agy -p ${token} --model claude-sonnet-5-5-low`
   }
   return `${runnerId} ${token}`
 }

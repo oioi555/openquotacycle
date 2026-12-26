@@ -275,8 +275,8 @@ describe("customizeProvider Window Starter", () => {
     expect(screen.getByLabelText("Start Claude window")).toBeTruthy();
     expect(screen.getByText("agy")).toBeTruthy();
     expect(screen.queryByLabelText("Window Starter runner")).toBeNull();
-    expect(screen.queryByText("gemini-3.8-flash-low")).toBeNull();
-    expect(screen.queryByText("claude-sonnet-4-6")).toBeNull();
+    expect(screen.queryByText("gemini-helium-low")).toBeNull();
+    expect(screen.queryByText("claude-sonnet-5-5-low")).toBeNull();
     expect(screen.queryByLabelText("Window Starter participation")).toBeNull();
 
     (screen.getByLabelText("Start Session window") as HTMLInputElement).click();
@@ -381,7 +381,7 @@ describe("customizeProvider Window Starter", () => {
 
     await fireEvent.click(screen.getByLabelText("Copy runner command"));
     expect(writeText).toHaveBeenCalledWith(
-      `claude -p 'OpenQuotaCycle Window Starter request. Respond with only "OK".' --model claude-haiku-4-5 --tools "" --max-turns 1 --no-session-persistence`,
+      `claude -p 'OpenQuotaCycle Window Starter request. Respond with only "OK".' --model claude-haiku-5-5 --tools "" --max-turns 1 --no-session-persistence`,
     );
   });
 

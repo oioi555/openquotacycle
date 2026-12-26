@@ -112,7 +112,7 @@ When starting a window for a non-primary Claude instance, the native host SHALL 
 #### Scenario: Account instance start
 
 - **WHEN** `claude@1234abcd` (directory `~/.claude-b`) becomes eligible
-- **THEN** the host runs `claude -p <prompt> --model claude-haiku-4-5 ...` once with `CLAUDE_CONFIG_DIR` set to the absolute `~/.claude-b` path
+- **THEN** the host runs `claude -p <prompt> --model claude-haiku-5-5 ...` once with `CLAUDE_CONFIG_DIR` set to the absolute `~/.claude-b` path
 
 #### Scenario: Unknown instance id
 

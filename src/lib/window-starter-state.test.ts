@@ -395,16 +395,17 @@ describe("getWindowStarterCommand", () => {
   })
 
   it("mirrors the native pin table", () => {
-    expect(getWindowStarterCommand("claude", "claude", "session")).toContain("claude-haiku-4-5")
+    expect(getWindowStarterCommand("claude", "claude", "session")).toContain("claude-haiku-5-5")
     expect(getWindowStarterCommand("zai", "zcode", "session")).toBe(
       "zcode --prompt <prompt>",
     )
     expect(getWindowStarterCommand("zai", "opencode", "session")).toContain("zai-coding-plan/glm-5.3-flash")
     expect(getWindowStarterCommand("zai", "opencode", "session")).not.toContain("opencode-go/")
     expect(getWindowStarterCommand("zai", "pi", "session")).toContain("zai/glm-5.3-flash")
-    expect(getWindowStarterCommand("codex", "pi", "session")).toContain("openai-codex/gpt-5.6-luna")
-    expect(getWindowStarterCommand("codex", "pi", "session")).not.toContain("openai/gpt-5.6-luna")
-    expect(getWindowStarterCommand("antigravity", "agy", "session")).toContain("gemini-3.8-flash-low")
+    expect(getWindowStarterCommand("codex", "pi", "session")).toContain("openai-codex/gpt-6-luna")
+    expect(getWindowStarterCommand("codex", "pi", "session")).not.toContain("openai/gpt-6-luna")
+    expect(getWindowStarterCommand("antigravity", "agy", "session")).toContain("gemini-helium-low")
+    expect(getWindowStarterCommand("antigravity", "agy", "claude")).toContain("claude-sonnet-5-5-low")
     expect(getWindowStarterCommand("antigravity", "agy", "session")).not.toContain(
       "--dangerously-skip-permissions",
     )
@@ -414,7 +415,7 @@ describe("getWindowStarterCommand", () => {
     const prompt = createWindowStarterPrompt()
     const command = getWindowStarterCommand("antigravity", "agy", "session", prompt)
     expect(command).toBe(
-      `agy -p ${quoteWindowStarterPrompt(prompt)} --model gemini-3.8-flash-low`,
+      `agy -p ${quoteWindowStarterPrompt(prompt)} --model gemini-helium-low`,
     )
     expect(command).toContain('"OK"')
     expect(command).not.toContain("<prompt>")

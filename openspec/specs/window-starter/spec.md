@@ -70,17 +70,17 @@ Model pins SHALL follow the host table. The UI SHALL NOT expose a model text fie
 
 Pin table:
 
-- Claude × `claude`: `--model claude-haiku-4-5`
-- Codex × `codex`: `-m gpt-5.6-luna` with the existing ephemeral read-only flags
-- Codex × `opencode`: `-m openai/gpt-5.6-luna`
-- Codex × `hermes`: `--provider openai-codex -m gpt-5.6-luna`
-- Codex × `pi`: `--model openai-codex/gpt-5.6-luna`
+- Claude × `claude`: `--model claude-haiku-5-5`
+- Codex × `codex`: `-m gpt-6-luna` with the existing ephemeral read-only flags
+- Codex × `opencode`: `-m openai/gpt-6-luna`
+- Codex × `hermes`: `--provider openai-codex -m gpt-6-luna`
+- Codex × `pi`: `--model openai-codex/gpt-6-luna`
 - Z.ai × `zcode`: no model flag
 - Z.ai × `opencode`: `-m zai-coding-plan/glm-5.3-flash`
 - Z.ai × `hermes`: `--provider zai -m glm-5.3-flash`
 - Z.ai × `pi`: `--model zai/glm-5.3-flash`
-- Antigravity × `agy` × Session: `--model gemini-3.8-flash-low`
-- Antigravity × `agy` × Claude: `--model claude-sonnet-4-6`
+- Antigravity × `agy` × Session: `--model gemini-helium-low`
+- Antigravity × `agy` × Claude: `--model claude-sonnet-5-5-low`
 
 `agy` MUST NOT receive `--dangerously-skip-permissions`. `opencode` MUST NOT receive `--auto`. `hermes` MUST NOT receive `--yolo`. `pi` MUST NOT receive `--api-key`. `pi` SHALL receive `--no-session --no-tools --no-context-files --no-approve`.
 
@@ -91,7 +91,7 @@ Pin table:
 
 #### Scenario: Claude window is started
 - **WHEN** Claude becomes eligible while Window Starter is enabled
-- **THEN** the system executes `claude -p` once with Claude Haiku 4.5, no tools, one maximum turn, and no session persistence
+- **THEN** the system executes `claude -p` once with Claude Haiku 5.5, no tools, one maximum turn, and no session persistence
 - **AND** it does not invoke OpenCode, Hermes, or Pi for that window
 
 #### Scenario: Claude rejects a third-party harness
@@ -100,7 +100,7 @@ Pin table:
 
 #### Scenario: Codex window is started
 - **WHEN** Codex becomes eligible while Window Starter is enabled and the selected runner is `codex`
-- **THEN** the system executes `codex exec` once using an ephemeral read-only session, GPT-5.6 Luna, no reasoning effort, and no Git repository requirement
+- **THEN** the system executes `codex exec` once using an ephemeral read-only session, GPT-6 Luna, no reasoning effort, and no Git repository requirement
 
 #### Scenario: Z.ai rejects Claude Code as a harness
 - **WHEN** a start is requested for the Z.ai plugin with runner `claude`
@@ -120,17 +120,17 @@ Pin table:
 
 #### Scenario: Codex through Pi pins Luna on ChatGPT Codex
 - **WHEN** Codex becomes eligible and the selected runner is `pi`
-- **THEN** the system executes `pi -p <prompt> --model openai-codex/gpt-5.6-luna --no-session --no-tools --no-context-files --no-approve` once
+- **THEN** the system executes `pi -p <prompt> --model openai-codex/gpt-6-luna --no-session --no-tools --no-context-files --no-approve` once
 - **AND** it does not use an `openai/` model id
 
 #### Scenario: Antigravity Session window is started
 - **WHEN** Antigravity Session becomes eligible and the selected runner is `agy`
-- **THEN** the system executes `agy -p <prompt> --model gemini-3.8-flash-low` once
+- **THEN** the system executes `agy -p <prompt> --model gemini-helium-low` once
 - **AND** it does not pass `--dangerously-skip-permissions`
 
 #### Scenario: Antigravity Claude window is started
 - **WHEN** Antigravity Claude becomes eligible and the selected runner is `agy`
-- **THEN** the system executes `agy -p <prompt> --model claude-sonnet-4-6` once
+- **THEN** the system executes `agy -p <prompt> --model claude-sonnet-5-5-low` once
 
 #### Scenario: Prompt asks only for OK
 - **WHEN** a window start is executed
@@ -298,7 +298,7 @@ The Window Starter section SHALL appear after Always Visible and On Demand metri
 - **WHEN** the user opens Customize L2 for Antigravity
 - **THEN** the page offers independent Session and Claude Window Starter toggles
 - **AND** the runner is `agy`
-- **AND** the page does not ask for `gemini-3.8-flash-low` or `claude-sonnet-4-6` by name
+- **AND** the page does not ask for `gemini-helium-low` or `claude-sonnet-5-5-low` by name
 
 #### Scenario: OpenCode Go has no starter controls
 - **WHEN** the user opens Customize L2 for OpenCode Go

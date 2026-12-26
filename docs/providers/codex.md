@@ -12,7 +12,7 @@
 - **Timestamps:** unix seconds
 - **Window durations:** seconds (18000 = 5h, 604800 = 7d)
 
-The optional [Window Starter](../window-starter.md) defaults to an ephemeral, read-only Codex CLI request with GPT-5.6 Luna. Customize L2 can switch the harness to OpenCode (`openai/gpt-5.6-luna`), Hermes (`openai-codex`), or Pi (`openai-codex/gpt-5.6-luna`, not `openai/`).
+The optional [Window Starter](../window-starter.md) defaults to an ephemeral, read-only Codex CLI request with GPT-6 Luna. Customize L2 can switch the harness to OpenCode (`openai/gpt-6-luna`), Hermes (`openai-codex`), or Pi (`openai-codex/gpt-6-luna`, not `openai/`).
 
 ## Endpoints
 

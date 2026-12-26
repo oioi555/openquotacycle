@@ -13,7 +13,7 @@
 - **Credits:** cents (divide by 100 for dollars)
 - **Timestamps:** ISO 8601 (response), unix milliseconds (credentials file)
 
-The optional [Window Starter](../window-starter.md) uses the authenticated Claude Code CLI only (`claude -p` with Haiku 4.5, no tools, one turn, no session persistence). Anthropic forbids third-party clients, so OpenCode, Hermes, and Pi are not offered for Claude.
+The optional [Window Starter](../window-starter.md) uses the authenticated Claude Code CLI only (`claude -p` with Haiku 5.5, no tools, one turn, no session persistence). Anthropic forbids third-party clients, so OpenCode, Hermes, and Pi are not offered for Claude.
 
 ## Endpoints
 

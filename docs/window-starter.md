@@ -58,24 +58,26 @@ Claude cannot be started through OpenCode, Hermes, or Pi (Anthropic forbids thir
 OpenQuotaCycle invokes each executable directly, no shell:
 
 ```text
-claude -p <prompt> --model claude-haiku-4-5 --tools "" --max-turns 1 --no-session-persistence
-codex exec --ephemeral --skip-git-repo-check --sandbox read-only -m gpt-5.6-luna -c 'model_reasoning_effort="none"' <prompt>
-opencode run <prompt> -m openai/gpt-5.6-luna
-hermes -z <prompt> --provider openai-codex -m gpt-5.6-luna
-pi -p <prompt> --model openai-codex/gpt-5.6-luna --no-session --no-tools --no-context-files --no-approve
+claude -p <prompt> --model claude-haiku-5-5 --tools "" --max-turns 1 --no-session-persistence
+codex exec --ephemeral --skip-git-repo-check --sandbox read-only -m gpt-6-luna -c 'model_reasoning_effort="none"' <prompt>
+opencode run <prompt> -m openai/gpt-6-luna
+hermes -z <prompt> --provider openai-codex -m gpt-6-luna
+pi -p <prompt> --model openai-codex/gpt-6-luna --no-session --no-tools --no-context-files --no-approve
 zcode --prompt <prompt>
 opencode run <prompt> -m zai-coding-plan/glm-5.3-flash
 hermes -z <prompt> --provider zai -m glm-5.3-flash
 pi -p <prompt> --model zai/glm-5.3-flash --no-session --no-tools --no-context-files --no-approve
-agy -p <prompt> --model gemini-3.8-flash-low
-agy -p <prompt> --model claude-sonnet-4-6
+agy -p <prompt> --model gemini-helium-low
+agy -p <prompt> --model claude-sonnet-5-5-low
 ```
 
 Do not swap these pins:
 
 - OpenCode for Z.ai: `zai-coding-plan/glm-5.3-flash`, not `opencode-go/`
 - Pi for Z.ai: `zai/glm-5.3-flash` (Coding Plan), not `opencode-go/` or `zai-api`
-- Pi for Codex: `openai-codex/gpt-5.6-luna`, not `openai/` (API billing)
+- Pi for Codex: `openai-codex/gpt-6-luna`, not `openai/` (API billing)
+
+GPT-6 Luna needs Codex CLI 0.155.0 or newer.
 
 Safety flags: no `--auto` (OpenCode), no `--yolo` (Hermes), no `--api-key` (Pi), no `--dangerously-skip-permissions` (`agy`).
 

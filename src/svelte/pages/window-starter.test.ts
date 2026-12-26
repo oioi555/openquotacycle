@@ -48,7 +48,7 @@ const attempts: WindowStarterAttempt[] = [
     runnerId: "agy",
     startedAt: "2026-09-06T00:00:00.000Z",
     status: "failed",
-    command: "agy -p <prompt> --model claude-sonnet-4-6",
+    command: "agy -p <prompt> --model claude-sonnet-5-5-low",
   },
 ];
 
