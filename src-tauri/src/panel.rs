@@ -46,7 +46,7 @@ fn remembered_position() -> Option<(i32, i32)> {
 fn x11_server_time(gtk_window: &gtk::ApplicationWindow) -> Option<u32> {
     let gdk_window = gtk_window.window()?;
     let x11_window = gdk_window.downcast::<gdkx11::X11Window>().ok()?;
-    Some(gdkx11::functions::x11_get_server_time(&x11_window))
+    Some(gdkx11::x11_get_server_time(&x11_window))
 }
 
 fn present_window(gtk_window: &gtk::ApplicationWindow, token: Option<&str>) {
