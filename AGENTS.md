@@ -35,6 +35,7 @@ Work style: Be radically precise. No fluff. Pure information only (drop grammar;
 - Examples: `gh issue view <url> --comments -R owner/repo`, `gh pr view <url> --comments --files -R owner/repo`.
 - Conventional branches (`feat|fix|refactor|build|ci|chore|docs|style|perf|test`).
 - Safe by default: `git status/diff/log`. Push only when user asks.
+- Releases: follow the `release-tag` skill. The Autonomy Gate below does not apply. One approval covers one version; if a step fails, stop and report.
 - `git checkout` ok for PR review / explicit request.
 - Branch changes require user consent.
 - Destructive ops forbidden unless explicit (`reset --hard`, `clean`, `restore`, `rm`, …).

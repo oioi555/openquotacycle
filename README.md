@@ -24,7 +24,7 @@ The window lives in the tray. Close it to hide; click the icon or the global sho
 
 ## Download
 
-[**Latest release**](https://github.com/oioi555/openquotacycle/releases/latest) — Linux `.deb` and `.AppImage`
+[**Latest release**](https://github.com/oioi555/openquotacycle/releases/latest) — Linux `.deb` and `.rpm`
 
 **Arch Linux**
 

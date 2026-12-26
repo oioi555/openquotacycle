@@ -1,5 +1,15 @@
 schema: spec-driven
 
+lifecycle:
+  actions:
+    run-checks:
+      title: Run tests, type checks, and lint
+      instructions: Run `bun run test --run`, `bun run typecheck`, `bun run lint`, and `cargo test` in `src-tauri`. If any of them fails, report the failures and stop before archiving.
+  triggers:
+    - on: change.archive.before
+      action: run-checks
+      mode: auto
+
 operations:
   archive:
     guidance:

@@ -11,4 +11,4 @@ bun tauri build "$@"
 
 echo ""
 echo "Build complete! Output:"
-ls -la src-tauri/target/release/bundle/deb/*.deb 2>/dev/null || ls -la src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null || echo "No .deb or .AppImage found"
+ls -la src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/rpm/*.rpm

@@ -1,16 +1,25 @@
 name: Publish AUR
 
-# After publish.yml creates the GitHub Release (.deb), push openquotacycle-bin to AUR.
+# Updates openquotacycle-bin on AUR from the .deb of a GitHub Release. publish.yml calls
+# this after it has created the release. It can also be started by hand for a version.
 # Required secret: AUR_SSH_PRIVATE_KEY (ed25519 registered on aur.archlinux.org).
 # Same key type as oioi555/openwhispr-aur. Missing secret skips this job.
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version without v (e.g. 0.1.0)"
+        type: string
+        required: true
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       version:
         description: "Release version without v (e.g. 0.1.0)"
+        type: string
         required: true
 
 permissions:
@@ -22,7 +31,6 @@ concurrency:
 
 jobs:
   aur-bin:
-    if: startsWith(github.event.release.tag_name, 'v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -30,13 +38,10 @@ jobs:
     steps:
       - name: Resolve version
         id: ver
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ github.event.inputs.version }}"
-          else
-            VERSION="${GITHUB_REF_NAME#v}"
-          fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid version: ${VERSION}" >&2
             exit 1
@@ -53,7 +58,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: steps.secret.outputs.present == 'true'
 
       - name: Wait for GitHub Release .deb

@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines the local `openquotacycle-git` makepkg recipe, the AUR `openquotacycle-bin` package that unpacks GitHub Release `.deb` files, and how the packaged app resolves persisted provider environment variables from shell config.
+
 ## Requirements
+
 ### Requirement: Fork Arch package metadata
 
 The project SHALL provide an Arch package recipe under the package name `openquotacycle-git`. The recipe SHALL describe a local `makepkg` build of OpenQuotaCycle and SHALL NOT claim to be a Tuxmeter or Quotracker package, except to replace the previous Quotracker package names.
@@ -92,3 +94,23 @@ The Arch package SHALL NOT replace its installed executable through an in-app se
 - **WHEN** a newer OpenQuotaCycle package is available
 - **THEN** the user updates it through pacman or an AUR helper
 - **AND** the running app does not download or install a replacement executable
+
+### Requirement: AUR update follows the GitHub Release
+
+A release run SHALL update `openquotacycle-bin` on the AUR by itself after it has created the GitHub Release. A maintainer SHALL also be able to start the AUR update for an existing release by version number.
+
+#### Scenario: Release succeeds
+
+- **WHEN** a release run creates the GitHub Release for a version
+- **THEN** the same run updates `openquotacycle-bin` to that version without a manual step
+
+#### Scenario: Release stops before publication
+
+- **WHEN** a release run fails before the GitHub Release exists
+- **THEN** `openquotacycle-bin` stays at its previous version
+
+#### Scenario: AUR update is repeated
+
+- **WHEN** a maintainer starts the AUR update for a version that already has a GitHub Release
+- **THEN** `openquotacycle-bin` is updated to that version
+- **AND** the GitHub Release does not change

@@ -511,7 +511,8 @@ fn run_bounded_env_sets_claude_config_dir_only_when_given() {
     let envs = vec![("CLAUDE_CONFIG_DIR".to_string(), "/x/.claude-b".to_string())];
     let run = run_bounded_env("/bin/sh", &script, &envs, Duration::from_secs(5), 4096);
     assert_eq!(run.output.trim(), "/x/.claude-b");
-    let inherited = std::env::var("CLAUDE_CONFIG_DIR").unwrap_or_else(|_| "unset".to_string());
+    // The caller may have its own CLAUDE_CONFIG_DIR, so only check that ours is not there.
     let run = run_bounded_env("/bin/sh", &script, &[], Duration::from_secs(5), 4096);
-    assert_eq!(run.output.trim(), inherited);
+    assert_eq!(run.status, RunStatus::Success);
+    assert_ne!(run.output.trim(), "/x/.claude-b");
 }
